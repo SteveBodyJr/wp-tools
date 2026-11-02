@@ -1,6 +1,6 @@
 # Digital Beaver WP Tools
 
-Sixteen WordPress plugins built for running client sites on ordinary shared
+Seventeen WordPress plugins built for running client sites on ordinary shared
 hosting. Each one is self-contained: no framework, no build step, no external
 service, and no API key ships with any of them. Every site supplies its own.
 
@@ -30,6 +30,7 @@ already bundles, and nothing that assumes a persistent object cache.
 | [beaver-shutter](beaver-shutter/README.md) | 1.0.0 | Puts a holding page over the front end for a launch window or a migration, and takes it off again. wp-admin is never touched. |
 | [beaver-translate](beaver-translate/README.md) | 1.5.0 | AI-drafted translations for posts and pages, reviewed by a human before anything goes live, each published at its own /fr/ address. |
 | [beaver-updates](beaver-updates/README.md) | 1.3.0 | Puts the others into Plugins → Updates, and lists the ones a site is missing so they can be added in a click. |
+| [safari-popup-studio](safari-popup-studio/README.md) | 1.1.0 | Editorial campaign popups for safari and tourism sites: seven layouts, design options, ten triggers, email sign-up forms, licensed Tanzania photos, schedule, frequency caps and analytics that store counts only. |
 
 Each folder has its own README covering how that plugin works and why it makes
 the choices it does.
