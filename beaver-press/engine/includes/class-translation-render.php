@@ -1129,6 +1129,7 @@ class TRP_Translation_Render{
                 if ( $current_node_accessor[ 'attribute' ] ){
                     $translateable_string_manual = $this->maybe_correct_translatable_string( $translateable_strings_manual[$i], $node_manual['node']->getAttribute( $accessor ) );
                     $node_manual['node']->setAttribute( $accessor, str_replace( $translateable_string_manual, esc_attr( $translated_strings_manual[$i] ), $node_manual['node']->getAttribute( $accessor ) ) );
+                    // the translation is passed unescaped, listeners must esc_attr() it ( see the docblock in translate_page() below )
                     do_action( 'trp_set_translation_for_attribute', $node_manual['node'], $accessor, $translated_strings_manual[$i] );
                 }else{
                     $translateable_string_manual = $this->maybe_correct_translatable_string( $translateable_strings_manual[$i], $node_manual['node']->$accessor );
@@ -1193,6 +1194,16 @@ class TRP_Translation_Render{
                 if ( $current_node_accessor[ 'attribute' ] ){
 	                $translateable_string = $this->maybe_correct_translatable_string( $translateable_string, $nodes[$i]['node']->getAttribute( $accessor ) );
                     $nodes[$i]['node']->setAttribute( $accessor, str_replace( $translateable_string, esc_attr( $translated_strings[$i] ), $nodes[$i]['node']->getAttribute( $accessor ) ) );
+                    /**
+                     * Fires after a translation was written into a node attribute.
+                     *
+                     * $translated_string is the raw dictionary value, NOT escaped for attribute context. Listeners that
+                     * write it ( or anything derived from it ) back into the node must esc_attr() it themselves.
+                     *
+                     * @param simple_html_dom_node $node
+                     * @param string               $accessor          Attribute name, e.g. src.
+                     * @param string               $translated_string Unescaped translation.
+                     */
                     do_action( 'trp_set_translation_for_attribute', $nodes[$i]['node'], $accessor, $translated_strings[$i] );
                 }else{
 	                $translateable_string = $this->maybe_correct_translatable_string( $translateable_string, $nodes[$i]['node']->$accessor );
@@ -1352,7 +1363,7 @@ class TRP_Translation_Render{
                 $a_href->setAttribute( 'data-trp-unpreviewable', 'trp-unpreviewable' );
             }
 
-            $a_href->href = str_replace('#TRPLINKPROCESSED', '', $a_href->href);
+            $a_href->href = $this->strip_link_processed_marker( $a_href->href );
         }
 
         // pass the current language in forms where the action does not contain the language
@@ -1384,7 +1395,7 @@ class TRP_Translation_Render{
                 }
 
                 // this should happen regardless of whether we made changes above
-                $row->action = str_replace( '#TRPLINKPROCESSED', '', esc_url( $row->action ) );
+                $row->action = $this->strip_link_processed_marker( esc_url( $row->action ) );
             }
         }
 
@@ -1393,11 +1404,34 @@ class TRP_Translation_Render{
                 if ( isset( $link->rel ) && ( $link->rel == 'next' || $link->rel == 'prev' ) )
                     $link->href = $this->url_converter->get_url_for_language( $TRP_LANGUAGE, $link->href );
 
-                $link->href = str_replace('#TRPLINKPROCESSED', '', $link->href);
+                $link->href = $this->strip_link_processed_marker( $link->href );
             }
         }
 
         return $html;
+    }
+
+    /**
+     * Remove the internal #TRPLINKPROCESSED marker from a url attribute value and re-validate the result.
+     *
+     * The marker is normally a trailing fragment TRP appends to links it has already processed, but it can
+     * also arrive embedded in attacker-controlled input ( e.g. a stored comment anchor href ) where it SPLITS
+     * an otherwise-blocked scheme: "java#TRPLINKPROCESSEDscript:alert(1)" passes wp_kses / has_unsafe_url_scheme()
+     * while split, then collapses to a live "javascript:alert(1)" once the marker is removed. We only neutralize
+     * in that case ( stripping the marker turned a safe value into an unsafe one ) so that url schemes the site
+     * itself placed, including a plain "javascript:void(0)", are left exactly as before. [CU-869ffp71k]
+     *
+     * @param string $value url attribute value that may still contain #TRPLINKPROCESSED
+     * @return string the marker-free value, or '' when stripping the marker exposed an unsafe scheme
+     */
+    private function strip_link_processed_marker( $value ){
+        $stripped = str_replace( '#TRPLINKPROCESSED', '', $value );
+        if ( $stripped !== $value
+            && $this->has_unsafe_url_scheme( $stripped )
+            && ! $this->has_unsafe_url_scheme( $value ) ) {
+            return '';
+        }
+        return $stripped;
     }
 
     public function is_first_language_not_default_language(){
@@ -1437,6 +1471,11 @@ class TRP_Translation_Render{
      * Update other image attributes (srcset) with the translated image
      *
      * Hooked to trp_set_translation_for_attribute
+     *
+     * Security: $translated_string is the raw dictionary value (only wp_kses_post'ed on save), not escaped for an
+     * attribute, and simple_html_dom writes setAttribute() values between double quotes verbatim. A translation
+     * containing a double quote would close the attribute and inject markup ( e.g. onerror= ), so every value
+     * written here goes through esc_attr(), the same as the src attribute itself in translate_page().
      */
     public function translate_image_srcset_attributes( $node, $accessor, $translated_string){
 	    if( $accessor === 'src' ) {
@@ -1453,10 +1492,10 @@ class TRP_Translation_Render{
 					    $translated_srcset = wp_get_attachment_image_srcset( $attachment_id, $width );
 				    }
 				    if ( $srcset ){
-					    $node->setAttribute( 'srcset', $translated_srcset );
+					    $node->setAttribute( 'srcset', esc_attr( $translated_srcset ) );
 				    }
 				    if ( $datasrcset ){
-					    $node->setAttribute( 'data-srcset', $translated_srcset );
+					    $node->setAttribute( 'data-srcset', esc_attr( $translated_srcset ) );
 				    }
 			    } else {
 				    $node->setAttribute( 'srcset', '' );
@@ -1464,7 +1503,7 @@ class TRP_Translation_Render{
 			    }
 		    }
 		    if ( $node->getAttribute( 'data-src' ) ) {
-			    $node->setAttribute( 'data-src', $translated_string );
+			    $node->setAttribute( 'data-src', esc_attr( $translated_string ) );
 		    }
 	    }
 
@@ -1648,8 +1687,17 @@ class TRP_Translation_Render{
     private function neutralize_marker_hidden_url_schemes( $string ){
         $url_attributes = array_map( function( $attr ){ return preg_quote( $attr, '/' ); }, $this->get_url_attributes() );
 
-        // the quote can be json-escaped ( href=\"...\" ) when the html is inside a json response
-        $pattern = '/(?<=[\s"\'\/])((?:' . implode( '|', $url_attributes ) . ')\s*=\s*)(\\\\{0,2}["\'])(.*?)\2/is';
+        // Capture the value with a possessive, delimiter-bounded class instead of a lazy .*? ( CU-1amndjnkyuu ).
+        // A url attribute value never legitimately contains a raw < or > ( they would close the tag ) nor an
+        // unescaped copy of its own quote, so the value is matched with [^"<>] / [^'<>] and *+ ( possessive, no
+        // backtracking ). The old lazy .*?\2 could be forced to span ~1MB across many comments by a stray
+        // opening quote whose closing quote sat far away; that defeated pcre.backtrack_limit, preg_replace_callback
+        // returned null, the function failed open and strip_trp_markers() then collapsed a smuggled
+        // java<marker>script: value into a live javascript: url. Bounding on < > keeps every candidate inside a
+        // single tag ( at most one comment ), so the match stays linear and the backtrack limit is never reached.
+        // A branch reset group ( ?| ) keeps $matches[2]/$matches[3] = opening-delimiter/value for both quote types,
+        // and the quote can be json-escaped ( href=\"...\" ) when the html is inside a json response.
+        $pattern = '/(?<=[\s"\'\/])((?:' . implode( '|', $url_attributes ) . ')\s*=\s*)(?|(\\\\{0,2}")([^"<>]*+)"|(\\\\{0,2}\')([^\'<>]*+)\')/is';
 
         $result = preg_replace_callback( $pattern, function( $matches ){
             if ( stripos( $matches[3], 'trp-' ) === false || !$this->has_unsafe_url_scheme( $this->strip_trp_markers( $matches[3] ) ) ) {
@@ -1658,7 +1706,8 @@ class TRP_Translation_Render{
             return $matches[1] . $matches[2] . $matches[2];
         }, $string );
 
-        // preg failure ( e.g. backtrack limit ) - keep the original string rather than blanking the page
+        // preg failure ( e.g. backtrack limit ) - keep the original string rather than blanking the page. The
+        // bounded pattern above makes this unreachable for the comment-smuggling vector, so it stays a last resort.
         return ( $result === null ) ? $string : $result;
     }
 
@@ -2160,13 +2209,12 @@ class TRP_Translation_Render{
                 $chunk_untranslated     = $this->trp_query->get_untranslated_strings( $chunk_originals, $language_code );
                 $chunk_update_strings   = array();
                 foreach ( $chunk_machine_strings as $original => $translated ) {
-                    if ( ! isset( $chunk_original_inserts[ $original ] ) ) {
-                        continue;
-                    }
+                    // The translation is already paid for, so save it even when the original id is missing.
+                    // Skipping it dropped the whole chunk and sent the same strings again on every page load.
                     $id = ( isset( $chunk_untranslated[ $original ] ) ) ? $chunk_untranslated[ $original ]->id : NULL;
                     $chunk_update_strings[] = array(
                         'id'          => $id,
-                        'original_id' => $chunk_original_inserts[ $original ]->id,
+                        'original_id' => isset( $chunk_original_inserts[ $original ] ) ? $chunk_original_inserts[ $original ]->id : 0,
                         'original'    => trp_sanitize_string( $original, false ),
                         'translated'  => trp_sanitize_string( $translated ),
                         'status'      => $this->trp_query->get_constant_machine_translated() );
@@ -2175,7 +2223,7 @@ class TRP_Translation_Render{
                 // skipped or fails, delete them so the strings can be retried right away
                 $chunk_saved = false;
                 if ( ! empty( $chunk_update_strings ) && apply_filters( 'trp_allow_string_saving', true, array(), $chunk_update_strings ) ) {
-                    $chunk_saved = $this->trp_query->update_strings( $chunk_update_strings, $language_code, array( 'id', 'original', 'translated', 'status', 'original_id' ) );
+                    $chunk_saved = $this->trp_query->update_strings( $chunk_update_strings, $language_code, array( 'id', 'original', 'translated', 'status', 'original_id' ), false );
                 }
                 $this->machine_translator->release_locks( $chunk_saved );
             }
@@ -2228,7 +2276,7 @@ class TRP_Translation_Render{
                         'original'    => $new_strings[$i],
                         'translated'  => trp_sanitize_string( $dictionary[$string]->translated ),
                         'status'      => $this->trp_query->get_constant_similar_translated(),
-                        'original_id' => $original_inserts[ $string ]->id) );
+                        'original_id' => isset( $original_inserts[ $string ] ) ? $original_inserts[ $string ]->id : 0 ) );
 
                     unset($new_strings[$i]);
                 }
@@ -2433,6 +2481,7 @@ class TRP_Translation_Render{
             'trp_wp_ajax_url'                                      => apply_filters( 'trp_wp_ajax_url', admin_url( 'admin-ajax.php' ) ),
             'trp_language_to_query'                                => $language_to_query,
             'trp_original_language'                                => $this->settings['default-language'],
+            'trp_blog_id'                                          => get_current_blog_id(), // used by trp-ajax.php to query the subsite's tables on multisite
             'trp_current_language'                                 => $TRP_LANGUAGE,
             'trp_skip_selectors'                                   => apply_filters( 'trp_skip_selectors_from_dynamic_translation', array( '[data-no-translation]', '[data-no-dynamic-translation]', '[data-trp-translate-id-innertext]', 'script', 'style', 'head', 'trp-span', 'translate-press' ), $TRP_LANGUAGE, $this->settings ), // data-trp-translate-id-innertext refers to translation block and it shouldn't be detected
             'trp_base_selectors'                                   => $this->get_base_attribute_selectors(),
@@ -2443,6 +2492,8 @@ class TRP_Translation_Render{
             'skip_strings_from_dynamic_translation'                => apply_filters( 'trp_skip_strings_from_dynamic_translation', array() ),
             'skip_strings_from_dynamic_translation_for_substrings' => apply_filters( 'trp_skip_strings_from_dynamic_translation_for_substrings', array( 'href' => array('amazon-adsystem', 'googleads', 'g.doubleclick') ) ),
             'duplicate_detections_allowed'                         => apply_filters( 'trp_duplicate_detections_allowed', 100 ),
+            'trp_share_dynamic_translation_requests'               => apply_filters( 'trp_share_dynamic_translation_requests', true ) ? 'yes' : 'no', // wp_localize_script turns false into ''
+            'trp_indexeddb_cache'                                  => TRP_Dynamic_Cache::config( $this->settings['default-language'], $language_to_query ),
             'trp_translate_numerals_opt'                           => isset ($this->settings["trp_advanced_settings"]["enable_numerals_translation"]) ? $this->settings["trp_advanced_settings"]["enable_numerals_translation"] : 'no',
             'trp_no_auto_translation_selectors'                    => apply_filters( 'trp_no_auto_translate_selectors', array( '[data-no-auto-translation]' ), $TRP_LANGUAGE )
 		);
@@ -2476,9 +2527,13 @@ class TRP_Translation_Render{
         $script_src     = TRP_PLUGIN_URL . 'assets/js/trp-translate-dom-changes.js';
         $trp_data       = $this->get_trp_data();
         $trp_plugin_ver = TRP_PLUGIN_VERSION;
+        $cache_script   = TRP_PLUGIN_URL . 'assets/js/trp-dynamic-cache.js';
+        $request_script = TRP_PLUGIN_URL . 'assets/js/trp-translation-requests.js';
 
-        $echo_scripts = function() use ( $script_src, $trp_data, $trp_plugin_ver ){
+        $echo_scripts = function() use ( $script_src, $trp_data, $trp_plugin_ver, $cache_script, $request_script ){
             echo '<script type="text/javascript" id="trp-dynamic-translator-js-extra"> var trp_data = ' . json_encode( $trp_data ) . ';</script>';
+            echo '<script src="' . esc_url( $cache_script ) . '?ver=' . esc_attr( $trp_plugin_ver ) . '"></script>';
+            echo '<script src="' . esc_url( $request_script ) . '?ver=' . esc_attr( $trp_plugin_ver ) . '"></script>';
             echo '<script src="' . esc_url( $script_src  ) . '?ver=' . esc_attr($trp_plugin_ver) .'" id="trp-dynamic-translator-js"></script>';
         };
 
@@ -2487,7 +2542,9 @@ class TRP_Translation_Render{
             return;
         }
 
-        wp_enqueue_script('trp-dynamic-translator', $script_src, array('jquery'), TRP_PLUGIN_VERSION, true );
+        wp_enqueue_script( 'trp-dynamic-cache', $cache_script, array(), TRP_PLUGIN_VERSION, true );
+        wp_enqueue_script( 'trp-translation-requests', $request_script, array( 'jquery', 'trp-dynamic-cache' ), TRP_PLUGIN_VERSION, true );
+        wp_enqueue_script( 'trp-dynamic-translator', $script_src, array( 'trp-translation-requests' ), TRP_PLUGIN_VERSION, true );
         wp_localize_script('trp-dynamic-translator', 'trp_data', $trp_data );
     }
 
@@ -2545,7 +2602,8 @@ class TRP_Translation_Render{
             $trp                 = TRP_Translate_Press::get_trp_instance();
             $this->url_converter = $trp->get_component( 'url_converter' );
         }
-        $skip_email_translation = (
+        $is_order_email = TRP_Woocommerce_Emails::is_sending_order_email();
+        $skip_email_translation = ! $is_order_email && (
             $pagenow === 'wp-login.php'
             || $pagenow === 'xmlrpc.php'
             || ( is_admin() && ! TRP_Gettext_Manager::is_ajax_on_frontend() )
@@ -2571,7 +2629,8 @@ class TRP_Translation_Render{
 
         $did_switch_language = false;
 
-        if ( $recipient !== '' ) {
+        // TranslatePress already selected the order email language in trp_woo_setup_locale().
+        if ( ! $is_order_email && $recipient !== '' ) {
             $did_switch_language = trp_switch_to_preffered_language( $recipient );
         }
 
@@ -2636,7 +2695,8 @@ class TRP_Translation_Render{
                 $this->url_converter = $trp->get_component('url_converter');
             }
 
-            $location = $this->url_converter->get_url_for_language( $form_language, $location );
+            // Redirects do not pass through the HTML renderer that removes link markers.
+            $location = $this->url_converter->get_url_for_language( $form_language, $location, '' );
         }
         return $location;
     }

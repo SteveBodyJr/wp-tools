@@ -4,7 +4,7 @@ Tags: safari, tourism, multilingual, translation, multilingual seo
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.0
-Stable tag: 3.2.0
+Stable tag: 3.2.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -73,9 +73,15 @@ No. It only fills texts without a translation. A changed source sentence keeps y
 
 Beaver Press is free software under the GNU General Public License v2 or later; the licence text is in LICENSE.
 
-The translation engine in engine/ is TranslatePress - Multilingual 3.3.7 (free edition), Copyright 2017 Cozmoslabs, licensed under the GNU General Public License v2 or later, included without changes. Source: https://wordpress.org/plugins/translatepress-multilingual/ (code: https://plugins.svn.wordpress.org/translatepress-multilingual/tags/3.3.7/). Its own licence and copyright notices, and those of the libraries it bundles, remain in its files. Beaver Press is not affiliated with or endorsed by Cozmoslabs. No code from paid editions is included.
+The translation engine in engine/ is TranslatePress - Multilingual 3.4.1 (free edition), Copyright 2017 Cozmoslabs, licensed under the GNU General Public License v2 or later, included without changes. Source: https://wordpress.org/plugins/translatepress-multilingual/ (code: https://plugins.svn.wordpress.org/translatepress-multilingual/tags/3.4.1/). Its own licence and copyright notices, and those of the libraries it bundles, remain in its files. Beaver Press is not affiliated with or endorsed by Cozmoslabs. No code from paid editions is included.
 
 == Changelog ==
+
+= 3.2.1 =
+* New command `wp beaver-press missing [<url>...] [--all] [--languages=...] [--format=table|csv|json|summary] [--file=...]`: every text a page still misses, whole and exactly as the engine stores it, ready for an import script. The Pages tab keeps showing the first 5 (cut to 160 characters); filling a page from that list took several rounds. The page is opened as a visitor (a language that is not public yet: as an administrator, with a cookie held in memory only), so nothing is sent to a paid provider. The request is signed and grants nothing else.
+* Quiet mode now also hides the banners of the notifications it removes (TranslatePress's Black Friday banner showed even with quiet mode on). Database-upgrade and error notices are untouched.
+* Ready-page cache on Windows: when another request is reading the same page, the new copy is dropped instead of leaving a .tmp file behind.
+* Translation engine updated to TranslatePress free 3.4.1 (from 3.3.7).
 
 = 3.2.0 =
 * Link previews in the right language: each page prints og:locale (its own language) and og:locale:alternate (the other published languages). A page shown in the original language because its translation is incomplete gets the original og:locale and no alternates. Skipped when Yoast, Rank Math, SEOPress, All in One SEO or The SEO Framework is active; a theme that prints its own turns it off with the beaver_press_og_locale filter. Codes without a country get the one Facebook expects ("ar" becomes ar_AR, "sw" sw_KE).

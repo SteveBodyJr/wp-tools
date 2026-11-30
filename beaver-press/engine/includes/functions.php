@@ -15,6 +15,15 @@ function trp_the_language_switcher(){
 }
 
 /**
+ * Site URL sent to translatepress.com and the MT API; home_url() is filtered per request (language slug, Multiple Domains).
+ *
+ * @return string
+ */
+function trp_get_license_site_url(){
+    return untrailingslashit( get_option( 'home' ) );
+}
+
+/**
  * Wrapper function for json_encode to eliminate possible UTF8 special character errors
  * @param $value
  * @return mixed|string|void
@@ -267,6 +276,26 @@ function trp_is_translation_editor( $value = '' ){
     }
 
     return false;
+}
+
+/**
+ * Whether the current request is a Translation Editor preview made by a user allowed to translate.
+ *
+ * Unlike trp_is_translation_editor( 'preview' ), which only looks at the query parameter that anyone can add
+ * to a URL, this also checks the translating capability. Use it to gate anything that writes to the database
+ * or spends machine translation quota.
+ *
+ * @return bool
+ */
+function trp_is_authorized_translation_editor_preview(){
+    if ( !trp_is_translation_editor( 'preview' ) ) {
+        return false;
+    }
+
+    $trp = TRP_Translate_Press::get_trp_instance();
+    $translation_manager = $trp ? $trp->get_component( 'translation_manager' ) : null;
+
+    return $translation_manager ? $translation_manager->is_authorized_preview_request() : false;
 }
 
 function trp_remove_accents( $string ){
@@ -798,6 +827,27 @@ function trp_get_transient( $transient ){
 }
 
 /**
+ * class_exists() with a per-request cache, for checks on hot paths like home_url().
+ *
+ * A failed class_exists() reruns every registered autoloader, so negative results are cached too,
+ * but only after wp_loaded, when plugins and the theme have had the chance to define their classes.
+ *
+ * @param string $class_name
+ * @return bool
+ */
+function trp_class_exists( $class_name ) {
+    static $cache = array();
+    if ( isset( $cache[ $class_name ] ) ) {
+        return $cache[ $class_name ];
+    }
+    $exists = class_exists( $class_name );
+    if ( $exists || did_action( 'wp_loaded' ) ) {
+        $cache[ $class_name ] = $exists;
+    }
+    return $exists;
+}
+
+/**
  * Determine if the setting in Advanced Options should make us add a slash at end of string
  * @param $settings the TranslatePress settings object
  * @return bool
@@ -916,7 +966,7 @@ function trp_get_license_status(){
  * To get a user's preferred language use this code: get_user_meta( $user_id, 'trp_language', true );
  *
  * @param $language
- * @return void
+ * @return bool Whether WordPress pushed a locale that must subsequently be restored.
  */
 function trp_switch_language($language){
     global $TRP_LANGUAGE, $TRP_LANGUAGE_COPY, $TRP_LANGUAGE_ORIGINAL;
@@ -929,8 +979,9 @@ function trp_switch_language($language){
     // Function trp_reset_language() is added on the hook in order to set global $TRP_LANGUAGE according to our need for the email language instead.
     add_filter( 'trp_before_translate_content', 'trp_reset_language', 99999999 );
 
-    switch_to_locale($language);
+    $switched_locale = switch_to_locale($language);
     add_filter( 'plugin_locale', 'trp_get_locale', 99999999);
+    return $switched_locale;
 }
 
 /**

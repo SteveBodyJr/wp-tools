@@ -409,7 +409,11 @@ final class BP_Cache {
 		self::protect();
 		$tmp = $file . '.' . wp_rand() . '.tmp';
 		if ( false !== file_put_contents( $tmp, wp_json_encode( $headers ) . "\n" . $html ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions -- local cache file.
-			rename( $tmp, $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- atomic replace.
+			// Windows refuses to replace a file another request is reading ("Access is denied"): that request has just
+			// written the same page, so keep its copy and drop ours instead of leaving a .tmp behind (27 Nov 2026).
+			if ( ! @rename( $tmp, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors -- atomic replace.
+				@unlink( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors
+			}
 		}
 		return $html;
 	}
@@ -469,7 +473,11 @@ final class BP_Cache {
 		self::protect();
 		$tmp = $file . '.' . wp_rand() . '.tmp';
 		if ( false !== file_put_contents( $tmp, wp_json_encode( $headers ) . "\n" . $html ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions -- local cache file.
-			rename( $tmp, $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- atomic replace.
+			// Windows refuses to replace a file another request is reading ("Access is denied"): that request has just
+			// written the same page, so keep its copy and drop ours instead of leaving a .tmp behind (27 Nov 2026).
+			if ( ! @rename( $tmp, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors -- atomic replace.
+				@unlink( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.PHP.NoSilencedErrors
+			}
 		}
 	}
 

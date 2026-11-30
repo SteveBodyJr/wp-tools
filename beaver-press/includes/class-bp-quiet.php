@@ -112,7 +112,8 @@ final class BP_Quiet {
 				$ids[] = (string) $logged['notification_id'];
 			}
 		}
-		$prune = function () use ( $keep, $ids ) {
+		$prune   = function () use ( $keep, $ids ) {
+			$dropped = array();
 			foreach ( array_keys( (array) $this->notifications ) as $id ) {
 				$kept = in_array( (string) $id, $ids, true );
 				foreach ( $keep as $prefix ) {
@@ -120,10 +121,40 @@ final class BP_Quiet {
 				}
 				if ( ! $kept ) {
 					unset( $this->notifications[ $id ] );
+					$dropped[] = (string) $id;
 				}
 			}
+			return $dropped;
 		};
-		\Closure::bind( $prune, TRP_Plugin_Notifications::get_instance(), 'TRP_Plugin_Notifications' )();
+		$dropped = \Closure::bind( $prune, TRP_Plugin_Notifications::get_instance(), 'TRP_Plugin_Notifications' )();
+		self::unhook_notices( $dropped );
+	}
+
+	/**
+	 * Stop the dropped notifications from printing.
+	 *
+	 * TranslatePress's add_notification() also creates a TRP_Add_General_Notices object that
+	 * hooks itself to admin_notices, so taking an id off the list only clears the menu count:
+	 * the banner (the Black Friday one, licence nags) still shows. Unhook those objects too,
+	 * only for the ids pruned above, so database-upgrade and error notices are untouched.
+	 *
+	 * @since 3.2.1
+	 *
+	 * @param string[] $dropped Notification ids removed from TranslatePress's list.
+	 */
+	public static function unhook_notices( $dropped ) {
+		global $wp_filter;
+		if ( empty( $dropped ) || ! class_exists( 'TRP_Add_General_Notices' ) || empty( $wp_filter['admin_notices'] ) ) {
+			return;
+		}
+		foreach ( $wp_filter['admin_notices']->callbacks as $priority => $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$fn = $callback['function'];
+				if ( is_array( $fn ) && $fn[0] instanceof TRP_Add_General_Notices && in_array( (string) $fn[0]->notificationId, $dropped, true ) ) {
+					remove_action( 'admin_notices', $fn, $priority );
+				}
+			}
+		}
 	}
 
 	/**

@@ -46,6 +46,7 @@ tests), `BP_TEST_SLUG` (a translated language's URL slug, default `fr`), `PHP_BI
 | test-run-control.php | 3.0.1: Pause and Cancel win over a step fetching a page, a new run is never overwritten, atomic run lock (stale lock taken over), translated addresses keep /page/2, /2, /feed, /comment-page-2 |
 | test-hosting.php | 3.1.0: the guard answers a signed request only, the site reaches itself, server-address fallback kept, unreachable reported and Translate site refused, cron lateness, safari languages suggested (never Swahili, only those missing) |
 | test-missing-texts.php | which texts a page misses, recurring ones |
+| test-full-list.php | 3.2.1 `wp beaver-press missing`: signed list request (windows, wrong id, not a run token), every text whole with its engine original, home page over HTTP matches the page record |
 | test-history.php | settings history and restore |
 | test-backup.php | translation backup, export, import rules, dry run, restore |
 | test-provenance.php | provider/model/status, changed originals kept as outdated |

@@ -86,6 +86,15 @@ final class BP_Complete {
 	/** The first few of them. */
 	private static $missing_texts = array();
 
+	/** Every missing text in full, only for a signed list request (wp beaver-press missing). */
+	private static $missing_full = array();
+
+	/** Header of a list request: "<id>.<token>". It never allows paid translation. */
+	const LIST_HEADER = 'X-Beaver-Press-List';
+
+	/** Transient prefix for the answer of a list request (read back by WP-CLI). */
+	const LIST_TRANSIENT = 'bp_list_';
+
 	/** Whether TranslatePress translated a page in this request. */
 	private static $seen = false;
 
@@ -153,8 +162,157 @@ final class BP_Complete {
 				if ( count( self::$missing_texts ) < self::TEXTS_KEPT && ! in_array( $plain, self::$missing_texts, true ) ) {
 					self::$missing_texts[] = mb_substr( $plain, 0, 160 );
 				}
+				if ( '' !== self::list_request_id() ) {
+					self::$missing_full[ md5( (string) $text ) ] = array(
+						'original' => (string) $text, // As the engine stores it in the dictionary's "original" column.
+						'text'     => $plain,
+						'type'     => (string) ( $nodes[ $i ]['type'] ?? '' ),
+					);
+				}
 			}
 		}
+	}
+
+	/**
+	 * Signature of a list request.
+	 *
+	 * @since 3.2.1
+	 *
+	 * @param string   $id     Request id (16-32 lowercase letters and digits).
+	 * @param int|null $window Time window (defaults to now).
+	 * @return string
+	 */
+	public static function list_token( $id, $window = null ) {
+		$window = null === $window ? (int) floor( time() / BP_Guard::WINDOW ) : (int) $window;
+		return hash_hmac( 'sha256', 'beaver-press-list|' . $window . '|' . $id . '|' . get_current_blog_id(), wp_salt( 'auth' ) );
+	}
+
+	/**
+	 * Id of this request when it is a signed list request, otherwise ''.
+	 *
+	 * A list request only asks for the page's missing texts to be written down in full (read back
+	 * by `wp beaver-press missing`). It is not trusted in any other way: it never starts paid
+	 * translation and sees the page as any visitor (or the CLI's administrator) would.
+	 *
+	 * @since 3.2.1
+	 * @return string
+	 */
+	public static function list_request_id() {
+		static $id = null;
+		if ( null !== $id ) {
+			return $id;
+		}
+		$id   = '';
+		$key  = 'HTTP_' . strtoupper( str_replace( '-', '_', self::LIST_HEADER ) );
+		$sent = isset( $_SERVER[ $key ] ) ? sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- checked against a signature below.
+		if ( ! preg_match( '/^([a-z0-9]{16,32})\.([0-9a-f]{64})$/', $sent, $m ) ) {
+			return $id;
+		}
+		$now = (int) floor( time() / BP_Guard::WINDOW );
+		if ( hash_equals( self::list_token( $m[1], $now ), $m[2] ) || hash_equals( self::list_token( $m[1], $now - 1 ), $m[2] ) ) {
+			$id = $m[1];
+		}
+		return $id;
+	}
+
+	/**
+	 * Hand the full list of a list request to WP-CLI (kept 10 minutes).
+	 *
+	 * @since 3.2.1
+	 *
+	 * @param string $language Language code of the page.
+	 */
+	private static function save_list( $language ) {
+		$id = self::list_request_id();
+		if ( '' === $id ) {
+			return;
+		}
+		set_transient(
+			self::LIST_TRANSIENT . $id,
+			array(
+				'language' => (string) $language,
+				'missing'  => (int) self::$missing,
+				'texts'    => array_values( self::$missing_full ),
+			),
+			10 * MINUTE_IN_SECONDS
+		);
+	}
+
+	/**
+	 * Every text a page still misses in one language, in full (for import scripts).
+	 *
+	 * Opens the page the way a visitor does, so nothing is sent to a paid provider. A language
+	 * that is not public yet (translation language only) is opened with a short-lived cookie of
+	 * the first administrator, held in memory only; logged-in page views never start paid
+	 * translation either (BP_Guard::may_translate()).
+	 *
+	 * @since 3.2.1
+	 *
+	 * @param string $url      Page address (any language).
+	 * @param string $language Language code (a translation language).
+	 * @return array{status: int, url: string, missing: int, texts: array}|WP_Error
+	 */
+	public static function full_list( $url, $language ) {
+		$trp      = TRP_Translate_Press::get_trp_instance();
+		$settings = $trp->get_component( 'settings' )->get_settings();
+		if ( ! in_array( $language, (array) $settings['translation-languages'], true ) || $language === $settings['default-language'] ) {
+			return new WP_Error( 'bp_language', sprintf( 'Not a translation language of this site: %s', $language ) );
+		}
+		$page    = (string) $trp->get_component( 'url_converter' )->get_url_for_language( $language, (string) $url, '' );
+		$id      = strtolower( wp_generate_password( 24, false, false ) );
+		$cookies = array();
+		if ( ! in_array( $language, (array) $settings['publish-languages'], true ) ) {
+			$admin = get_users(
+				array(
+					'role'   => 'administrator',
+					'number' => 1,
+					'fields' => 'ID',
+				)
+			);
+			if ( ! $admin ) {
+				return new WP_Error( 'bp_admin', 'The language is not public and the site has no administrator to view it as.' );
+			}
+			$expires   = time() + 10 * MINUTE_IN_SECONDS;
+			$cookies[] = new WP_Http_Cookie(
+				array(
+					'name'  => LOGGED_IN_COOKIE,
+					'value' => wp_generate_auth_cookie( (int) $admin[0], $expires, 'logged_in' ),
+				)
+			);
+		}
+		$response = wp_remote_get(
+			$page,
+			BP_Hosting::args(
+				array(
+					'timeout'     => 120,
+					'redirection' => 0,
+					'sslverify'   => (bool) apply_filters( 'https_local_ssl_verify', false ),
+					'cookies'     => $cookies,
+					'headers'     => array(
+						'Cache-Control'   => 'no-cache', // Never a ready page: the page must be built to be counted.
+						self::LIST_HEADER => $id . '.' . self::list_token( $id ),
+					),
+				)
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$list = get_transient( self::LIST_TRANSIENT . $id );
+		delete_transient( self::LIST_TRANSIENT . $id );
+		if ( 200 !== $code ) {
+			return new WP_Error( 'bp_status', sprintf( 'HTTP %d for %s%s', $code, $page, wp_remote_retrieve_header( $response, 'location' ) ? ' (redirect to ' . wp_remote_retrieve_header( $response, 'location' ) . ')' : '' ) );
+		}
+		if ( ! is_array( $list ) ) {
+			return new WP_Error( 'bp_unseen', sprintf( 'The page was not translated in this request (no list came back): %s', $page ) );
+		}
+		return array(
+			'status'  => $code,
+			'url'     => $page,
+			'missing' => (int) $list['missing'],
+			'texts'   => (array) $list['texts'],
+		);
 	}
 
 	/**
@@ -211,6 +369,7 @@ final class BP_Complete {
 		self::remember_noindex( (string) $TRP_LANGUAGE, $key, self::says_noindex( $html ) );
 		$before = self::map()[ (string) $TRP_LANGUAGE ][ $key ] ?? null;
 		self::remember( (string) $TRP_LANGUAGE, $key, self::$missing );
+		self::save_list( (string) $TRP_LANGUAGE );
 		// Unknown pages count as available, so unknown -> incomplete is a change too.
 		if ( ( null === $before || 0 === $before ) !== ( 0 === self::$missing ) && class_exists( 'BP_Cache' ) ) {
 			// Became complete or stopped being complete: the language links of this page's ready

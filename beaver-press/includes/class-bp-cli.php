@@ -8,6 +8,7 @@
  *     wp beaver-press resume | pause | cancel
  *     wp beaver-press check [--languages=...] [--pages=...]
  *     wp beaver-press pages [--language=fr_FR] [--missing] [--format=table|csv|json]
+ *     wp beaver-press missing [<url>...] [--all] [--languages=fr_FR] [--format=table|csv|json|summary] [--file=<path>]
  *     wp beaver-press draft-addresses [--languages=...] [--pages=...] [--machine]
  *     wp beaver-press cache-clear
  *     wp beaver-press hosting
@@ -260,6 +261,107 @@ class BP_CLI {
 			}
 		}
 		WP_CLI\Utils\format_items( $assoc['format'] ?? 'table', $rows, array_merge( array( 'page', 'type' ), $languages ) );
+	}
+
+	/**
+	 * Every text a page still misses, in full, as the engine stores it (for import scripts).
+	 *
+	 * The page is opened as a visitor (a language that is not public yet: as an administrator),
+	 * so nothing is sent to a paid provider. Unlike `pages`, which keeps the first 5 texts cut to
+	 * 160 characters, this lists all of them, whole, with the exact "original" to translate.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<url>...]
+	 * : Page addresses, in any language (default with --all: every public page).
+	 *
+	 * [--all]
+	 * : Every public page.
+	 *
+	 * [--languages=<codes>]
+	 * : Comma-separated language codes (default: every translation language, public or not).
+	 *
+	 * [--format=<format>]
+	 * : table, csv, json (one row per text) or summary (one row per page).
+	 * ---
+	 * default: table
+	 * ---
+	 *
+	 * [--file=<path>]
+	 * : Also write the rows as JSON to this file.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp beaver-press missing https://example.com/about/ --languages=de_DE
+	 *     wp beaver-press missing --all --format=json --file=missing.json
+	 *
+	 * @since 3.2.1
+	 *
+	 * @param array $args  Positional arguments.
+	 * @param array $assoc Options.
+	 */
+	public function missing( $args, $assoc ) {
+		$urls = ! empty( $assoc['all'] ) ? BP_Run::urls() : array_values( array_filter( array_map( 'trim', (array) $args ) ) );
+		if ( ! $urls ) {
+			WP_CLI::error( 'Give one or more page addresses, or --all.' );
+		}
+		$settings = TRP_Translate_Press::get_trp_instance()->get_component( 'settings' )->get_settings();
+		$all      = array_values( array_diff( (array) $settings['translation-languages'], array( $settings['default-language'] ) ) );
+		$asked    = empty( $assoc['languages'] ) ? $all : array_values( array_filter( array_map( 'trim', explode( ',', (string) $assoc['languages'] ) ) ) );
+		$unknown  = array_diff( $asked, $all );
+		if ( $unknown ) {
+			WP_CLI::error( sprintf( 'Unknown language: %s. This site has: %s', implode( ', ', $unknown ), implode( ', ', $all ) ) );
+		}
+		$format = (string) ( $assoc['format'] ?? 'table' );
+		$rows   = array();
+		$pages  = array();
+		$errors = 0;
+		$bar    = count( $urls ) * count( $asked ) > 3 && 'json' !== $format ? WP_CLI\Utils\make_progress_bar( 'Opening pages', count( $urls ) * count( $asked ) ) : null;
+		foreach ( $urls as $url ) {
+			foreach ( $asked as $code ) {
+				$list = BP_Complete::full_list( $url, $code );
+				if ( $bar ) {
+					$bar->tick();
+				}
+				if ( is_wp_error( $list ) ) {
+					WP_CLI::warning( $list->get_error_message() );
+					++$errors;
+					continue;
+				}
+				$pages[] = array(
+					'url'      => $list['url'],
+					'language' => $code,
+					'missing'  => $list['missing'],
+				);
+				foreach ( $list['texts'] as $text ) {
+					$rows[] = array(
+						'url'      => $list['url'],
+						'language' => $code,
+						'type'     => $text['type'],
+						'text'     => $text['text'],
+						'original' => $text['original'],
+					);
+				}
+			}
+		}
+		if ( $bar ) {
+			$bar->finish();
+		}
+		if ( ! empty( $assoc['file'] ) ) {
+			if ( false === file_put_contents( (string) $assoc['file'], wp_json_encode( $rows, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . "\n" ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions -- CLI file output.
+				WP_CLI::error( 'Could not write ' . $assoc['file'] );
+			}
+		}
+		if ( 'summary' === $format ) {
+			WP_CLI\Utils\format_items( 'table', $pages, array( 'url', 'language', 'missing' ) );
+		} elseif ( 'json' === $format ) {
+			WP_CLI::line( (string) wp_json_encode( $rows, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+		} else {
+			WP_CLI\Utils\format_items( $format, $rows, array( 'url', 'language', 'type', 'text' ) );
+		}
+		if ( 'json' !== $format ) {
+			WP_CLI::log( sprintf( '%d missing texts on %d page views%s.', count( $rows ), count( $pages ), $errors ? sprintf( ', %d could not be read', $errors ) : '' ) );
+		}
 	}
 
 	/**

@@ -356,7 +356,7 @@ class TRP_Url_Converter {
      */
     public function change_lang_attr_in_html_tag( $output ){
         global $TRP_LANGUAGE;
-        $tp_lang = str_replace('_formal', '', $TRP_LANGUAGE); // de-de-formal is not a valid lang attribute.
+        $tp_lang = str_replace( array( '_formal', '_informal', '_ao90' ), '', $TRP_LANGUAGE ); // de-DE-formal, de-CH-informal and pt-PT-ao90 are not valid lang attributes.
         $lang = get_bloginfo('language');
         if ( $lang && !empty($tp_lang) ) {
             if ( apply_filters( 'trp_add_default_lang_tags', true ) ) {
@@ -528,7 +528,7 @@ class TRP_Url_Converter {
 
         $cached_url = $this->check_if_url_is_valid_and_set_cache('get_url_for_language_', $language, $url, $trp_link_is_processed );
 
-        if ( !isset( $cached_url['no_cache'] ) ) return $cached_url;
+        if ( !isset( $cached_url['no_cache'] ) ) return $this->encode_square_brackets_in_url( $cached_url );
 
         $hash = $cached_url['hash'];
 
@@ -582,7 +582,7 @@ class TRP_Url_Converter {
 
         // Only when SEO Pack is not active, allow WooCommerce links to be translated. Otherwise, SEO Pack will handle this
         /* fix links for woocommerce on language switcher for product categories and product tags */
-        if( class_exists( 'WooCommerce' ) && !class_exists( 'TRP_IN_Seo_Pack' ) && $lang_from_url_string !== $language ){
+        if( trp_class_exists( 'WooCommerce' ) && !trp_class_exists( 'TRP_IN_Seo_Pack' ) && $lang_from_url_string !== $language ){
             $english_woocommerce_slugs = array('product-category', 'product-tag', 'product');
             foreach ($english_woocommerce_slugs as $english_woocommerce_slug){
                 // current woo slugs are based on the localized default language OR the current language
@@ -617,8 +617,37 @@ class TRP_Url_Converter {
         //when using this filter, if the user did not run the updater for slugs, calling this function will result in using the fallback functions in
         // SeoPack->class-slug-manager.php->get_slug_translated_url_for_language->get_slugs_pairs_based_on_language
         $new_url = apply_filters( 'trp_get_url_for_language', $new_url, $url, $language, $this->get_abs_home(), $lang_from_url_string, $this->get_url_slug( $language ) );
+
+        // Some trp_get_url_for_language callbacks urldecode() the URL (e.g. the legacy SEO Pack), which turns the
+        // %5B / %5D written by cur_page_url() back into literal brackets. Encode them again after all filters ran.
+        $new_url = $this->encode_square_brackets_in_url( $new_url );
+
         wp_cache_set('get_url_for_language_' . $hash, $new_url . $trp_link_is_processed, 'trp');
         return $new_url . $trp_link_is_processed;
+    }
+
+    /**
+     * Percent-encode literal [ and ] in the path, query and fragment of a URL.
+     *
+     * Language switcher links are built from the current request URL. If one of them keeps a literal "[shortcode]"
+     * and is printed inside post content (e.g. the Language Switcher block, rendered by do_blocks() before
+     * do_shortcode() runs on the_content), WordPress executes that shortcode. esc_url() is not a reliable safety
+     * net here, because its bracket encoding gives up when the query string repeats the URL's origin.
+     *
+     * The scheme and authority are left untouched so IPv6 hosts such as http://[::1]/ keep their brackets.
+     * Already-encoded %5B / %5D are not affected.
+     *
+     * @param string $url
+     * @return string
+     */
+    public function encode_square_brackets_in_url( $url ) {
+        if ( ! is_string( $url ) || strpbrk( $url, '[]' ) === false ) {
+            return $url;
+        }
+
+        $authority_length = preg_match( '#^(?:[a-z][a-z0-9+.\-]*:)?//[^/?\#]*#i', $url, $matches ) ? strlen( $matches[0] ) : 0;
+
+        return substr( $url, 0, $authority_length ) . strtr( substr( $url, $authority_length ), array( '[' => '%5B', ']' => '%5D' ) );
     }
 
     /**
@@ -894,6 +923,11 @@ class TRP_Url_Converter {
         // ?jet_ajax_search_settings={"search_source":"product"}). Already percent-encoded
         // sequences (%7B, %7D, %22, ...) are unaffected, so this is a no-op for correctly
         // encoded URLs. The result is then sanitized by esc_url_raw().
+        //
+        // [ and ] are encoded here as well because esc_url()/esc_url_raw() do not reliably encode them:
+        // their bracket encoder gives up when the query string repeats the URL's origin (or contains "//" in a
+        // relative URL), leaving a literal "[shortcode]" in every language switcher link. Inside post content
+        // (e.g. the Language Switcher block, rendered by do_blocks before do_shortcode) that text gets executed.
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized via esc_url_raw() on the same statement, after pre-encoding.
         $req_uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( strtr( wp_unslash( $_SERVER['REQUEST_URI'] ), array(
             '{' => '%7B',
@@ -901,6 +935,8 @@ class TRP_Url_Converter {
             '"' => '%22',
             '<' => '%3C',
             '>' => '%3E',
+            '[' => '%5B',
+            ']' => '%5D',
         ) ) ) : '';
 
         // strval converts null to empty string. $this->get_abs_home() can be null and this causes a PHP 8 notice.
@@ -932,7 +968,7 @@ class TRP_Url_Converter {
      */
     public function woocommerce_filter_permalinks_on_other_languages( $rewrite_rules ){
         // Only when SEO Pack add-on is disabled. Otherwise, SEO Pack uses a different system to handle this
-        if ( class_exists( 'WooCommerce' ) && !class_exists( 'TRP_IN_Seo_Pack' ) ) {
+        if ( trp_class_exists( 'WooCommerce' ) && !trp_class_exists( 'TRP_IN_Seo_Pack' ) ) {
             global $TRP_LANGUAGE;
 
             if( $TRP_LANGUAGE != $this->settings['default-language'] ){
@@ -1054,7 +1090,7 @@ class TRP_Url_Converter {
      */
     public function delete_woocommerce_transient_permalink($value){
         // Only when SEO Pack add-on is disabled. Otherwise, SEO Pack uses a different system to handle this
-        if( class_exists( 'WooCommerce' ) && !class_exists( 'TRP_IN_Seo_Pack' ) ) {
+        if( trp_class_exists( 'WooCommerce' ) && !trp_class_exists( 'TRP_IN_Seo_Pack' ) ) {
             $english_woocommerce_slugs = array( 'product-category', 'product-tag', 'product', 'default_language_wc_permalink_structure', 'current_language_wc_permalink_structure' );
 
             foreach ( $english_woocommerce_slugs as $english_woocommerce_slug ) {

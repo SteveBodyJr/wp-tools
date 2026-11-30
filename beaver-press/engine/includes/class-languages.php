@@ -19,6 +19,17 @@ class TRP_Languages{
 	protected $editor_interface_locale;
 
     /**
+     * Drop the cached language lists.
+     *
+     * Needed after trp_advanced_settings changes within the same request, since custom
+     * languages are added to the list through the trp_wp_languages filter.
+     */
+    public function flush_cache(){
+        $this->languages    = array();
+        $this->wp_languages = null;
+    }
+
+    /**
      * Returns array of all possible languages.
      *
      * @param string $english_or_native_name    'english_name' | 'native_name'
@@ -156,7 +167,8 @@ class TRP_Languages{
 			require_once( ABSPATH . 'wp-admin/includes/translation-install.php' );
 			$this->wp_languages = wp_get_available_translations();
 
-			if ( count( $this->wp_languages ) == 0 ) {
+			// The available_translations site transient can come back as a string (corrupted serialized value or a faulty object cache).
+			if ( ! is_array( $this->wp_languages ) || count( $this->wp_languages ) == 0 ) {
 				$this->wp_languages = $this->get_wp_languages_backup();
 			}
 		}

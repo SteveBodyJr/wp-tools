@@ -46,9 +46,8 @@ class TRP_Gettext_Insert_Update extends TRP_Query {
 		}
 		$query = "INSERT INTO `" . sanitize_text_field( $this->get_gettext_table_name( $language_code ) ) . "` ( original, translated, domain, status, plural_form, original_id ) VALUES ";
 
-		$values        = array();
-		$place_holders = array();
-		$original_ids  = $this->gettext_original_strings_sync( $new_strings );
+		$rows         = array();
+		$original_ids = $this->gettext_original_strings_sync( $new_strings );
 		foreach ( $new_strings as $key => $string ) {
 			//make sure we don't insert empty strings in db
 			if ( empty( $string['original'] ) ) {
@@ -69,14 +68,19 @@ class TRP_Gettext_Insert_Update extends TRP_Query {
 			if ( !isset( $original_ids[ $key ] ) ) {
 				continue;
 			}
-			array_push( $values, $string['original'], $translated, $string['domain'], $status, $string['plural_form'], $original_ids[ $key ] );
-			$place_holders[] = "( '%s', '%s', '%s', '%d', '%d', '%d')";
+			// One row per (original_id, plural_form): MySQL 8 rejects a multi-row ODKU insert that repeats a unique key (ERROR 1869).
+			$row_key = (int) $original_ids[ $key ] . ':' . (int) $string['plural_form'];
+			if ( isset( $rows[ $row_key ] ) && ( $rows[ $row_key ][1] !== null || $translated === null ) ) {
+				continue;
+			}
+			$rows[ $row_key ] = array( $string['original'], $translated, $string['domain'], $status, $string['plural_form'], $original_ids[ $key ] );
 		}
 
-        if ( empty( $values ) )
+        if ( empty( $rows ) )
             return null;
 
-		$query .= implode( ', ', $place_holders );
+		$values = call_user_func_array( 'array_merge', array_values( $rows ) );
+		$query .= implode( ', ', array_fill( 0, count( $rows ), "( '%s', '%s', '%s', '%d', '%d', '%d')" ) );
 		$query .= ' ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)';
 		$this->db->query( $this->db->prepare( $query . ' ', $values ) );
 
@@ -414,6 +418,41 @@ class TRP_Gettext_Insert_Update extends TRP_Query {
 		$result = $this->db->query( $this->db->prepare( $query . ' ', $values ) );
 
 		$this->maybe_record_automatic_translation_error( array( 'details' => 'Error running update_gettext_strings()' ) );
+
+		return false !== $result;
+	}
+
+	/**
+	 * Set the original_id of gettext rows that are missing one.
+	 *
+	 * Rows that would break the unique ( original_id, plural_form ) key are left as they are, without failing the
+	 * rest of the rows. They duplicate another row, so choosing which translation to keep is not decided here.
+	 *
+	 * @param array  $original_ids  Original ids, keyed by gettext row id.
+	 * @param string $language_code Language code of the gettext table.
+	 *
+	 * @return bool Whether the query ran successfully.
+	 */
+	public function update_missing_gettext_original_ids( $original_ids, $language_code ) {
+		if ( empty( $original_ids ) ) {
+			return true;
+		}
+
+		if ( ! $this->error_manager ) {
+			$trp                 = TRP_Translate_Press::get_trp_instance();
+			$this->error_manager = $trp->get_component( 'error_manager' );
+		}
+
+		$cases = '';
+		foreach ( $original_ids as $id => $original_id ) {
+			$cases .= ' WHEN ' . (int) $id . ' THEN ' . (int) $original_id;
+		}
+		$ids        = implode( ',', array_map( 'intval', array_keys( $original_ids ) ) );
+		$table_name = sanitize_text_field( $this->get_gettext_table_name( $language_code ) );
+
+		$result = $this->db->query( "UPDATE IGNORE `$table_name` SET original_id = CASE id$cases END WHERE id IN ($ids) AND ( original_id IS NULL OR original_id = 0 )" );
+
+		$this->record_error_preserving_last_error( 'last_error_updating_missing_gettext_original_ids' );
 
 		return false !== $result;
 	}

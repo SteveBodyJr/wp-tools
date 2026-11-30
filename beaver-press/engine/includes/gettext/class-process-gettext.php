@@ -163,7 +163,7 @@ class TRP_Process_Gettext {
         if ( !isset( $tp_gettext_is_ajax_on_frontend ) )
             $tp_gettext_is_ajax_on_frontend = TRP_Gettext_Manager::is_ajax_on_frontend();
 
-        if ( !defined( 'DOING_AJAX' ) || $tp_gettext_is_ajax_on_frontend ) {
+        if ( !defined( 'DOING_AJAX' ) || $tp_gettext_is_ajax_on_frontend || TRP_Woocommerce_Emails::is_translating_email() ) {
             $db_id = '';
             $cached_gettext_resolution = $in_foreign_locale_switch ? null : $this->get_resolved_gettext_cache_entry( $cache_key );
             if ( $cached_gettext_resolution !== null ) {
@@ -270,7 +270,10 @@ class TRP_Process_Gettext {
             }
             unset( $callstack_functions );//maybe free up some memory
             global $trp_output_buffer_started;
-            if ( did_action( 'init' ) && isset( $trp_output_buffer_started ) && $trp_output_buffer_started ) {//check here for our global $trp_output_buffer_started, don't wrap the gettexts if they are not processed by our cleanup callbacks for the buffers
+            // Order emails also clean up gettext markers in wp_mail, including admin/AJAX sends.
+            // Not in cron: the wp_mail filter that removes the markers is a frontend hook, which is not registered there.
+            $wrap_order_email = TRP_Woocommerce_Emails::is_order_email() && ! wp_doing_cron();
+            if ( did_action( 'init' ) && ( ( isset( $trp_output_buffer_started ) && $trp_output_buffer_started ) || $wrap_order_email ) ) {
                 if ( ( !empty( $TRP_LANGUAGE ) && $this->settings["default-language"] != $TRP_LANGUAGE ) || ( isset( $_REQUEST['trp-edit-translation'] ) && $_REQUEST['trp-edit-translation'] == 'preview' ) ) {
                     //add special start and end tags so that it does not influence html in any way. we will replace them with < and > at the start of the translate function
 	                /**
@@ -1074,7 +1077,12 @@ class TRP_Process_Gettext {
             sort( $original_placeholders );
             sort( $translated_placeholders );
 
-            return $original_placeholders === $translated_placeholders;
+            if ( $original_placeholders !== $translated_placeholders ) {
+                return false;
+            }
+
+            // A stray % the regex doesn't see (%. or %3$d% at the end) still makes sprintf() throw
+            return strpos( $string, '%' ) === false || !$this->is_sprintf_compatible( $original_text ) || $this->is_sprintf_compatible( $string );
         }
 
         // 200 arguments should be enough. If a string has more than 200 placeholders then it might cause "Warning: sprintf(): Too few arguments" on certain php versions

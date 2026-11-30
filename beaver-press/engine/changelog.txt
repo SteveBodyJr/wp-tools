@@ -1,3 +1,45 @@
+= 3.4 =
+* Import Export functionality, now in TranslatePress → Settings → Advanced Settings → Import & Export.
+* Improvement: added a new dynamic translation caching system that substantially reduces the number of requests sent to the server for dynamically translated content (popups, sliders, mini-cart, product filters, "load more" results).
+* Fixed stored XSS via unescaped data-src in image srcset translation. Thanks to Khanh Nguyen and the Patchstack team
+* Fixed some edge cases of double billing by automatic translation engines
+* Fixed some cases of 504 timeout errors in database updater process
+* Fixed wrong site activation for a license by sending the language parameter along side home_url to TranslatePress AI
+* Improved performance by optimizing class_exists calls
+
+= 3.3.9 =
+* Improved translation quality on texts with placeholders and glossary terms
+* Improved performance of SQL queries when searching in translated languages
+* Fixed XSS by serving trp-ajax.php responses as inert JSON
+* Fixed stored XSS via PCRE backtrack bypass of URL-scheme neutralizer
+* Fixed gettext insert query fails on MySQL8 when having duplicate originals in the same batch
+* Small performance improvement on referer-less AJAX loopbacks
+* Fixed Chinese and other languages getting an ASCII punctuation after a native mark in new automatic translations
+* Fixed trp-ajax dynamic translation on multisites by querying the correct subsite tables
+* Fixed String Translation search with straight apostrophes
+* Fixed CSS issue with checkboxes in String Translation
+* Fixed edge case fatal error when the available_translations transient is corrupted
+
+= 3.3.8 =
+* Fixed unauthenticated stored XSS via #TRPLINKPROCESSED. Thanks to daroo and the Wordfence team
+* Fixed missing translations in WooCommerce emails sent from the admin, including strings added by WooCommerce extensions
+* Fixed a bug where trailing punctuation was doubled after automatic translation
+* Improved performance of database upgrade process regarding duplicate removal
+* Improvements to machine translation deadlocks caused by concurrent requests
+* Fixed html lang attribute for languages with _informal and _ao90 suffixes
+* Fixed edge case where junk database entries where added when all new strings on a page were skipped by automatic translation
+* Keep the selected language on Slider Revolution layer links
+* Make "Do not translate certain paths" work with non-latin slugs
+
+= 3.3.7 =
+* Prevent XSS from using trp-gettext markers hiding js schemes in url attributes
+* Fixed #TRPLINKPROCESSED markers caused by conflict with Hummingbird
+* Fixed Rank Math self-redirects and translated category redirects
+* Skip unnecessary automatic translation memory queries
+* Fixed edge case fatal error related to Czech malformed gettext translation pack
+* Fixed translation blocks edge case failure on malformed HTML
+* Respect custom WordPress debug log configuration
+
 = 3.3.6 =
 * Prevent XSS in translation memory suggestions
 * Keep the translation editor open when switching language

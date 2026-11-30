@@ -234,7 +234,7 @@ function trp_do_shortcode($content){
 add_filter( 'trp_skip_gettext_processing', 'trp_woo_strip_gettext_from_print_products' );
 
 function trp_woo_strip_gettext_from_print_products( $bool ){
-    if ( isset( $_REQUEST['print-products'] ) && $_REQUEST['print-products'] == 'pdf' && class_exists('\WooCommerce_Print_Products') ) {
+    if ( isset( $_REQUEST['print-products'] ) && $_REQUEST['print-products'] == 'pdf' && trp_class_exists('\WooCommerce_Print_Products') ) {
         return true;
     }
     return $bool;
@@ -244,7 +244,7 @@ function trp_woo_strip_gettext_from_print_products( $bool ){
 add_filter('trp_stop_translating_page', 'trp_woo_pdf_print_products', 10, 2);
 
 function trp_woo_pdf_print_products( $bool, $output ){
-    if ( isset( $_REQUEST['print-products'] ) && $_REQUEST['print-products'] == 'pdf' && class_exists('\WooCommerce_Print_Products') ) {
+    if ( isset( $_REQUEST['print-products'] ) && $_REQUEST['print-products'] == 'pdf' && trp_class_exists('\WooCommerce_Print_Products') ) {
         return true;
     }
     return $bool;
@@ -260,7 +260,7 @@ add_filter( 'trp_skip_gettext_processing', 'trp_dk_pdf_strip_gettext_from_pdf' )
 
 function trp_dk_pdf_strip_gettext_from_pdf( $bool ){
 
-    if ( isset( $_GET['pdf'] ) && ( class_exists( 'DKPDF' ) || defined( 'DKPDF_VERSION' ) ) ){
+    if ( isset( $_GET['pdf'] ) && ( trp_class_exists( 'DKPDF' ) || defined( 'DKPDF_VERSION' ) ) ){
         return true;
     }
 
@@ -271,7 +271,7 @@ function trp_dk_pdf_strip_gettext_from_pdf( $bool ){
 add_filter('trp_stop_translating_page', 'trp_do_not_translate_dk_pdf', 10, 2);
 function trp_do_not_translate_dk_pdf($translate, $output){
 
-    if ( isset( $_GET['pdf'] ) && ( class_exists( 'DKPDF' ) || defined( 'DKPDF_VERSION' ) ) ){
+    if ( isset( $_GET['pdf'] ) && ( trp_class_exists( 'DKPDF' ) || defined( 'DKPDF_VERSION' ) ) ){
         return true;
     }
 
@@ -296,7 +296,7 @@ function trp_invoices_for_woocommerce_strip_gettext_from_pdf( $bool, $translatio
         ( $text == 'Cash on delivery' && $domain == 'woocommerce' )
     );
 
-    if ( $is_invoice_string && class_exists( '\BEWPI_Invoice' ) ) {
+    if ( $is_invoice_string && trp_class_exists( '\BEWPI_Invoice' ) ) {
         return true;
     }
     return $bool;
@@ -304,7 +304,7 @@ function trp_invoices_for_woocommerce_strip_gettext_from_pdf( $bool, $translatio
 
 add_filter('trp_stop_translating_page', 'trp_do_not_translate_pdf_param', 10, 2);
 function trp_do_not_translate_pdf_param($translate, $output){
-    if ( isset( $_GET['bewpi_action'] ) && class_exists( '\BEWPI_Invoice' ) ){
+    if ( isset( $_GET['bewpi_action'] ) && trp_class_exists( '\BEWPI_Invoice' ) ){
         return true;
     }
     return $translate;
@@ -323,7 +323,7 @@ add_filter( 'wpo_wcpdf_filename', 'trp_woo_pdf_invoices_and_packing_slips_compat
 // fix #trpgettext inside invoice pdf
 add_filter( 'wpo_wcpdf_get_html', 'trp_woo_pdf_invoices_and_packing_slips_compatibility');
 function trp_woo_pdf_invoices_and_packing_slips_compatibility($title){
-    if ( class_exists( 'TRP_Translation_Manager' ) ) {
+    if ( trp_class_exists( 'TRP_Translation_Manager' ) ) {
         return 	TRP_Translation_Manager::strip_gettext_tags($title);
     }
 }
@@ -348,13 +348,13 @@ add_filter( 'woocommerce_pdf_invoices_content', 'trp_woo_ultimate_pdf_invoices_c
 add_filter( 'woocommerce_pdf_invoices_order_data', 'trp_woo_ultimate_pdf_invoices_data_compatibility');
 
 function trp_woo_ultimate_pdf_invoices_compatibility($title){
-    if ( class_exists( 'TRP_Translation_Manager' ) ) {
+    if ( trp_class_exists( 'TRP_Translation_Manager' ) ) {
         return 	TRP_Translation_Manager::strip_gettext_tags($title);
     }
 }
 
 function trp_woo_ultimate_pdf_invoices_data_compatibility($data_array){
-    if ( class_exists( 'TRP_Translation_Manager' ) ) {
+    if ( trp_class_exists( 'TRP_Translation_Manager' ) ) {
         $data_array = array_map('TRP_Translation_Manager::strip_gettext_tags',$data_array );
     }
     return $data_array;
@@ -391,7 +391,7 @@ function trp_woo_strip_gettext_from_yith_pdf( $bool, $translation, $text, $domai
         ( $text == 'N/A' && $domain == 'woocommerce' )
     );
 
-    if ( $is_invoice_string && class_exists( 'YITH_Checkout_Addon' ) ) {
+    if ( $is_invoice_string && trp_class_exists( 'YITH_Checkout_Addon' ) ) {
         return true;
     }
     return $bool;
@@ -399,7 +399,7 @@ function trp_woo_strip_gettext_from_yith_pdf( $bool, $translation, $text, $domai
 
 add_filter( 'trp_stop_translating_page', 'trp_woo_pdf_invoices_compatibility_dont_translate_pdf', 10, 2 );
 function trp_woo_pdf_invoices_compatibility_dont_translate_pdf( $bool, $output ){
-    if ( isset( $_REQUEST['type'] ) && $_REQUEST['type'] == 'proforma' && class_exists( 'YITH_Checkout_Addon' ) ) {
+    if ( isset( $_REQUEST['type'] ) && $_REQUEST['type'] == 'proforma' && trp_class_exists( 'YITH_Checkout_Addon' ) ) {
         return true;
     }
     return $bool;
@@ -622,7 +622,7 @@ function trp_mec_post_meta_strip_trpst( $meta_id, $object_id, $meta_key, $meta_v
         return;
     }
 
-    if ( ! class_exists( 'TRP_Translation_Manager' ) ) {
+    if ( ! trp_class_exists( 'TRP_Translation_Manager' ) ) {
         return;
     }
 
@@ -644,7 +644,7 @@ function trp_mec_post_meta_strip_trpst( $meta_id, $object_id, $meta_key, $meta_v
  */
 add_filter( 'trp_skip_selectors_from_dynamic_translation', 'trp_woo_skip_dynamic_translation' );
 function trp_woo_skip_dynamic_translation( $skip_selectors ){
-    if( class_exists( 'WooCommerce' ) ) {
+    if( trp_class_exists( 'WooCommerce' ) ) {
         $add_skip_selectors = array( '#billing_country', '#shipping_country', '#billing_state', '#shipping_state', '#select2-billing_country-results',  '#select2-billing_state-results', '#select2-shipping_country-results', '#select2-shipping_state-results' );
         return array_merge( $skip_selectors, $add_skip_selectors );
     }
@@ -691,7 +691,7 @@ function trp_woo_wrap_variation($name, $product, $title_base, $title_suffix){
  */
 add_filter( 'woocommerce_layered_nav_any_label', 'trp_woo_rebuild_layered_nav_any_label', 10, 3 );
 function trp_woo_rebuild_layered_nav_any_label( $any_label, $taxonomy_label, $taxonomy ) {
-    if ( ! class_exists( 'TRP_Translation_Manager' ) ) {
+    if ( ! trp_class_exists( 'TRP_Translation_Manager' ) ) {
         return $any_label;
     }
 
@@ -761,7 +761,8 @@ function trp_force_include_scripts( $final_html, $TRP_LANGUAGE, $language_code, 
         $scripts_and_styles = apply_filters('trp_editor_missing_scripts_and_styles', array(
             'jquery'                        => "<script type='text/javascript' src='" . includes_url( '/js/jquery/jquery.js' ) . "'></script>",
             'trp-iframe-preview-script.js'  => "<script type='text/javascript' src='" . TRP_PLUGIN_URL . "assets/js/trp-iframe-preview-script.js'></script>",
-            'trp-translate-dom-changes.js'  => "<script>trp_data = '" . addslashes(json_encode($trp_data) ) . "'; trp_data = JSON.parse(trp_data);</script><script type='text/javascript' src='" . TRP_PLUGIN_URL . "assets/js/trp-translate-dom-changes.js'></script>",
+            // trp-translate-dom-changes.js depends on the cache and request scripts loaded before it
+            'trp-translate-dom-changes.js'  => "<script>trp_data = '" . addslashes(json_encode($trp_data) ) . "'; trp_data = JSON.parse(trp_data);</script><script type='text/javascript' src='" . TRP_PLUGIN_URL . "assets/js/trp-dynamic-cache.js'></script><script type='text/javascript' src='" . TRP_PLUGIN_URL . "assets/js/trp-translation-requests.js'></script><script type='text/javascript' src='" . TRP_PLUGIN_URL . "assets/js/trp-translate-dom-changes.js'></script>",
             'trp-preview-iframe-style-css'  => "<link rel='stylesheet' id='trp-preview-iframe-style-css'  href='" . TRP_PLUGIN_URL . "assets/css/trp-preview-iframe-style.css' type='text/css' media='all' />",
             'dashicons'                     => "<link rel='stylesheet' id='dashicons-css'  href='" . includes_url( '/css/dashicons.min.css' ) . "' type='text/css' media='all' />"
         ));
@@ -853,7 +854,7 @@ function trp_hummingbird_compatibility( $priority ){
  */
 add_filter( 'trp_start_output_buffer_priority', 'trp_nextgen_compatibility' );
 function trp_nextgen_compatibility( $priority ){
-    if ( class_exists( 'C_Photocrati_Resource_Manager' ) ) {
+    if ( trp_class_exists( 'C_Photocrati_Resource_Manager' ) ) {
         return '-2';
     }
     return $priority;
@@ -893,7 +894,7 @@ function trp_woo_translate_product_title_added_to_cart( ...$args ){
     }
 
 
-    if( class_exists( 'WooCommerce' ) ){
+    if( trp_class_exists( 'WooCommerce' ) ){
         if ( version_compare( PHP_VERSION, '5.4.0', '>=' ) ) {
             $callstack_functions = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 15);//set a limit if it is supported to improve performance
         }
@@ -947,7 +948,7 @@ if( class_exists( 'WooCommerce' ) ) {
  */
 add_action('init', 'trp_wootour_add_gettext_filter');
 function trp_wootour_add_gettext_filter(){
-    if ( class_exists( 'WooTour_Booking' ) ){
+    if ( trp_class_exists( 'WooTour_Booking' ) ){
         add_filter('gettext', 'trp_wootour_exclude_gettext_strings', 1000, 3 );
     }
 }
@@ -1035,7 +1036,7 @@ function trp_woo_wcpdf_translate_product_name( $data, $order, $type ){
  */
 add_action( 'woocommerce_cart_calculate_fees', 'trp_woo_checkout_add_ons_filter_trpstr', 10, 2);
 function trp_woo_checkout_add_ons_filter_trpstr(){
-    if ( class_exists('WC_Checkout_Add_Ons_Frontend') ) {
+    if ( trp_class_exists('WC_Checkout_Add_Ons_Frontend') ) {
         add_filter('trp_skip_gettext_processing', 'trp_woo_checkout_exclude_strings', 1000, 4);
     }
 }
@@ -1056,7 +1057,7 @@ function trp_woo_checkout_exclude_strings( $return, $translation, $text, $domain
  */
 add_action('init', 'trp_woo_fondy_payment_gateway_add_gettext_filter');
 function trp_woo_fondy_payment_gateway_add_gettext_filter(){
-    if ( class_exists( 'WC_fondy' ) ){
+    if ( trp_class_exists( 'WC_fondy' ) ){
         add_filter('gettext', 'trp_woo_fondy_payment_gateway_exclude_gettext_strings', 1000, 3 );
     }
 }
@@ -1085,7 +1086,7 @@ function trp_woo_fondy_payment_gateway_exclude_gettext_strings($translation, $te
 add_action( 'init', 'trp_woo_product_filters', 10 );
 
 function trp_woo_product_filters(){
-	if( isset( $GLOBALS['wcpf_plugin'] ) && class_exists( 'WooCommerce_Product_Filter_Plugin\Filters' ) ){
+	if( isset( $GLOBALS['wcpf_plugin'] ) && trp_class_exists( 'WooCommerce_Product_Filter_Plugin\Filters' ) ){
 		$wcpf_plugin = $GLOBALS['wcpf_plugin'];
 		$component_register = $wcpf_plugin->get_component_register();
 		$filters = $component_register->get('Filters');
@@ -1197,7 +1198,7 @@ function trp_add_user_prefered_language($user_id) {
  */
 add_action('wp_enqueue_scripts', 'trp_remove_dflip_defer_script', 9999);
 function trp_remove_dflip_defer_script(){
-	if(class_exists('DFlip')){
+	if(trp_class_exists('DFlip')){
 		$dflip_instance = DFlip::get_instance();
 		remove_filter( 'script_loader_tag', array( $dflip_instance, 'add_defer_attribute' ), 10, 2 );
 	}
@@ -1492,6 +1493,10 @@ if( defined( 'WOO_VOU_PLUGIN_VERSION' ) ){
 
 add_filter( 'aws_search_results_products_ids', 'trp_aws_search_results_products_ids', 10, 2 );
 function trp_aws_search_results_products_ids(  $posts_ids, $s ){
+    // an empty search would match every translated string, so keep the Advanced Woo Search results like in the default language
+    if ( '' === trim( (string) $s ) ){
+        return $posts_ids;
+    }
     global $TRP_LANGUAGE;
     $trp = TRP_Translate_Press::get_trp_instance();
     $trp_settings = $trp->get_component( 'settings' );
@@ -1515,7 +1520,7 @@ function trp_aws_search_results_products_ids(  $posts_ids, $s ){
  */
 add_filter( 'wpml_current_language', 'trp_aws_current_language' );
 function trp_aws_current_language( $lang ) {
-    if ( class_exists( 'AWS_Main' ) ) {
+    if ( trp_class_exists( 'AWS_Main' ) ) {
         global $TRP_LANGUAGE;
         $lang = $TRP_LANGUAGE;
     }
@@ -1539,7 +1544,7 @@ function trp_aws_current_language( $lang ) {
  */
 add_action( 'pre_get_posts', 'trp_ivory_search_merge_results', 99999999 + 1 );
 function trp_ivory_search_merge_results( $query ) {
-    if ( ! class_exists( 'IS_Public' ) ) {
+    if ( ! trp_class_exists( 'IS_Public' ) ) {
         return;
     }
     if ( ! empty( $GLOBALS['trp_ivory_compat_running'] ) ) {
@@ -1698,7 +1703,7 @@ function trp_rtcl_autocomplete_search_results( $args, $request ){
 // Otherwise trp-post-container is not added
 add_action( 'wp_body_open', 'trp_overrule_main_query_condition', 10, 2 );
 function trp_overrule_main_query_condition(){
-    if ( class_exists('Rtcl') ) {
+    if ( trp_class_exists('Rtcl') ) {
         add_filter( 'trp_wrap_with_post_id_overrule', '__return_false' );
     }
 }
@@ -1777,7 +1782,7 @@ function trp_uncode_skip_dynamic_translation( $skip_selectors ){
 // first we need to disable adding the language to home_url() because the plugin is using it to construct a url.
 add_filter( 'trp_home_url', 'trp_skip_home_url_processing_for_pdfemb_server_url', 10, 5 );
 function trp_skip_home_url_processing_for_pdfemb_server_url(  $new_url, $abs_home, $TRP_LANGUAGE, $path, $url ){
-	if( class_exists( 'core_pdf_embedder' ) ){
+	if( trp_class_exists( 'core_pdf_embedder' ) ){
 		$callstack_functions = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
 
 		$list_of_functions =  array( 'modify_pdfurl' ) ;
@@ -2051,7 +2056,7 @@ function trp_force_search( $bool ){
         $bool = true;
 
     //compatibility with WooCommerce Product Search plugin
-    if( class_exists('WooCommerce_Product_Search_Service') ) {
+    if( trp_class_exists('WooCommerce_Product_Search_Service') ) {
         if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'product_search')
             $bool = true;
     }
@@ -2069,6 +2074,10 @@ if( class_exists('WooCommerce_Product_Search_Service') ) {
 
     function trp_woocommerce_product_search_compatibility($search_query)
     {
+        // an empty search would match every translated string, so let WooCommerce Product Search handle it like in the default language
+        if ( '' === trim( (string) $search_query ) ) {
+            return $search_query;
+        }
         global $TRP_LANGUAGE;
         $trp = TRP_Translate_Press::get_trp_instance();
         $trp_settings = $trp->get_component('settings');
@@ -2131,7 +2140,7 @@ if( class_exists('WooCommerce_Product_Search_Service') ) {
  */
  add_action('init', 'trp_mylisting_hook_exclude_string' );
  function trp_mylisting_hook_exclude_string(){
-     if( class_exists( 'MyListing\\App' ) ){
+     if( trp_class_exists( 'MyListing\\App' ) ){
          add_filter('gettext_with_context', 'trp_mylisting_exclude_string', 101, 4 );
      }
  }
@@ -2298,13 +2307,27 @@ function trp_AIOSEO_remove_gettext_hooks($trp_loader){
  */
 add_filter( 'trp_needed_language', 'trp_page_builders_compatibility_with_subdirectory_for_default_language', 10, 4 );
 function trp_page_builders_compatibility_with_subdirectory_for_default_language( $needed_language, $lang_from_url, $settings, $trp) {
-    if ( ( ( isset( $_GET['action'] ) && $_GET['action'] === 'elementor' ) || isset( $_GET['elementor-preview'] ) ) //Elementor
-        || trp_divi_is_builder_request() //Divi 4 & 5. Divi 4 appended PageSpeed=off to the builder URL, Divi 5 no longer does, so don't rely on it
-        || trp_is_breakdance_builder_request() //Breakdance builder shell (?breakdance=builder) and canvas iframe (breakdance_iframe=true)
-        || ( ( isset( $_GET['vc_action'] ) && $_GET['vc_action'] === 'vc_inline' ) || ( isset( $_GET['vc_editable'] ) && $_GET['vc_editable'] === 'true' ) ) ) { //WPBakery
+    if ( trp_is_page_builder_editor_request() ) {
         $needed_language = $settings['default-language'];
     }
     return $needed_language;
+}
+
+/**
+ * Whether the current request is a page builder editor session (the builder shell or its preview iframe).
+ *
+ * The preview iframe of a page builder is a regular front-end request, so front-end output such as the
+ * Automatic User Language Detection popup would otherwise show up on top of the editing canvas.
+ *
+ * @return bool
+ */
+function trp_is_page_builder_editor_request() {
+    $is_builder_request = ( ( isset( $_GET['action'] ) && $_GET['action'] === 'elementor' ) || isset( $_GET['elementor-preview'] ) ) //Elementor
+        || trp_divi_is_builder_request() //Divi 4 & 5. Divi 4 appended PageSpeed=off to the builder URL, Divi 5 no longer does, so don't rely on it
+        || trp_is_breakdance_builder_request() //Breakdance builder shell (?breakdance=builder) and canvas iframe (breakdance_iframe=true)
+        || ( ( isset( $_GET['vc_action'] ) && $_GET['vc_action'] === 'vc_inline' ) || ( isset( $_GET['vc_editable'] ) && $_GET['vc_editable'] === 'true' ) ); //WPBakery
+
+    return apply_filters( 'trp_is_page_builder_editor_request', $is_builder_request );
 }
 
 /**
@@ -2541,7 +2564,7 @@ function trp_compatibility_for_adl_127_version( $settings ){
 }
 
 add_action( 'before_woocommerce_init', function() {
-    if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+    if ( trp_class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
         \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', TRP_PLUGIN_DIR . 'index.php', true );
     }
 } );
@@ -3108,7 +3131,7 @@ function trp_wpbackery_compatibility_remove_params_curpageurl($url) {
 
 function trp_wpbackery_compatibility_strip_params($url) {
     // Only proceed if WPBakery is active
-    if (!class_exists('Vc_Manager')) {
+    if (!trp_class_exists( 'Vc_Manager' )) {
         return $url;
     }
 
@@ -3622,7 +3645,7 @@ function trp_woodmart_compat__remove_layout_filters() {
     );
 
     foreach ( $layout_classes as $class ) {
-        if ( class_exists( $class ) ) {
+        if ( trp_class_exists( $class ) ) {
             $instance = $class::get_instance();
             remove_filter( 'template_include', array( $instance, 'override_template' ), 20 );
         }
@@ -3733,7 +3756,7 @@ function trp_rank_math_use_original_request_uri_for_redirections( $check, $uri, 
         return $check;
     }
 
-    if ( ! class_exists( '\RankMath\Redirections\DB' ) || ! class_exists( '\RankMath\Redirections\Redirection' ) ) {
+    if ( ! trp_class_exists( '\RankMath\Redirections\DB' ) || ! trp_class_exists( '\RankMath\Redirections\Redirection' ) ) {
         return $check;
     }
 
@@ -3841,7 +3864,7 @@ function trp_rank_math_category_redirect_language( $query_vars ) {
  * We provide the original request URI captured before TP rewrites it.
  */
 function trp_register_redirection_original_request_uri_filters() {
-    if ( ! class_exists( 'Redirection_Request' ) || ! function_exists( 'trp_get_original_request_uri' ) ) {
+    if ( ! trp_class_exists( 'Redirection_Request' ) || ! function_exists( 'trp_get_original_request_uri' ) ) {
         return;
     }
 
@@ -3995,7 +4018,7 @@ function trp_local_ga_js_stop_translating_page( $stop ){
  *  - request matching/redirect: by skipping the language subdirectory for the login slug path.
  */
 function trp_wps_hide_login_get_slug() {
-    if ( ! defined( 'WPS_HIDE_LOGIN_VERSION' ) && ! class_exists( 'WPS\WPS_Hide_Login\Plugin' ) ) {
+    if ( ! defined( 'WPS_HIDE_LOGIN_VERSION' ) && ! trp_class_exists( 'WPS\WPS_Hide_Login\Plugin' ) ) {
         return '';
     }
     $slug = get_option( 'whl_page' );
@@ -4045,4 +4068,242 @@ function trp_wps_hide_login_skip_language_for_slug( $skip, $url, $path ) {
     }
 
     return $skip;
+}
+
+/**
+ * Compatibility with Slider Revolution.
+ *
+ * Slider Revolution prints the data of a module as a JSON blob inside a <script> tag
+ * ( SR7.JSON['...'] = {...} ) and builds part of the module from it on the client side.
+ * The URL of a layer link action lives in that JSON whenever the layer is not rendered
+ * as a plain <a href> in the markup: the jQuery link type ( which the editor forces on
+ * row, column and group layers ), the slide link and every layer that the module only
+ * renders on the client. TranslatePress rewrites URLs found in the HTML markup, not
+ * inside scripts, so those links keep pointing to the default language and clicking
+ * them sends the visitor back to the default language version of the page.
+ *
+ * Convert the internal URLs stored in the slider JSON to the current language.
+ *
+ * @since 3.3.5
+ *
+ * @param array $data Slider data that Slider Revolution is about to json_encode.
+ * @return array
+ */
+add_filter( 'sr_load_slider_json', 'trp_slider_revolution_add_language_to_json_links' );
+function trp_slider_revolution_add_language_to_json_links( $data ) {
+    if ( ! is_array( $data ) || empty( $data['slides'] ) || ! is_array( $data['slides'] ) ) {
+        return $data;
+    }
+
+    foreach ( $data['slides'] as $slide_key => $slide ) {
+
+        // The whole slide can be a link ( Slide Options -> Link & SEO ).
+        if ( ! empty( $slide['params']['seo']['link'] ) ) {
+            $data['slides'][ $slide_key ]['params']['seo']['link'] = trp_slider_revolution_get_link_for_current_language( $slide['params']['seo']['link'] );
+        }
+
+        if ( empty( $slide['layers'] ) || ! is_array( $slide['layers'] ) ) {
+            continue;
+        }
+
+        foreach ( $slide['layers'] as $layer_key => $layer ) {
+            if ( ! is_array( $layer ) ) {
+                continue;
+            }
+
+            // Version 7 layers keep the link of an <a> layer directly on the layer.
+            if ( ! empty( $layer['href'] ) ) {
+                $data['slides'][ $slide_key ]['layers'][ $layer_key ]['href'] = trp_slider_revolution_get_link_for_current_language( $layer['href'] );
+            }
+
+            if ( empty( $layer['actions']['action'] ) || ! is_array( $layer['actions']['action'] ) ) {
+                continue;
+            }
+
+            foreach ( $layer['actions']['action'] as $action_key => $action ) {
+                if ( ! is_array( $action ) || empty( $action['action'] ) ) {
+                    continue;
+                }
+
+                if ( $action['action'] === 'link' ) {
+                    $link_key = 'image_link';
+                } elseif ( $action['action'] === 'menu' ) {
+                    $link_key = 'menu_link';
+                } else {
+                    continue;
+                }
+
+                if ( empty( $action[ $link_key ] ) ) {
+                    continue;
+                }
+
+                $data['slides'][ $slide_key ]['layers'][ $layer_key ]['actions']['action'][ $action_key ][ $link_key ] =
+                    trp_slider_revolution_get_link_for_current_language( $action[ $link_key ] );
+            }
+        }
+    }
+
+    return $data;
+}
+
+/**
+ * Compatibility with Slider Revolution.
+ *
+ * The legacy version 6 front-end does not use the JSON blob for the layer actions, it writes
+ * them in a data-actions attribute instead. TranslatePress does not rewrite URLs found in
+ * custom attributes, so the links of jQuery type layer actions need the same treatment there.
+ *
+ * @since 3.3.5
+ *
+ * @param array $events Actions that Slider Revolution is about to write in data-actions.
+ * @return array
+ */
+add_filter( 'rs_action_output_layer_action', 'trp_slider_revolution_add_language_to_layer_actions' );
+function trp_slider_revolution_add_language_to_layer_actions( $events ) {
+    if ( ! is_array( $events ) ) {
+        return $events;
+    }
+
+    foreach ( $events as $key => $event ) {
+        if ( ! is_array( $event ) || empty( $event['url'] ) || empty( $event['a'] ) ) {
+            continue;
+        }
+
+        if ( ! in_array( $event['a'], array( 'simplelink', 'menulink' ), true ) ) {
+            continue;
+        }
+
+        $events[ $key ]['url'] = trp_slider_revolution_get_link_for_current_language( $event['url'] );
+    }
+
+    return $events;
+}
+
+/**
+ * Compatibility with Slider Revolution.
+ *
+ * Add the current language to an internal URL stored by Slider Revolution, following the same
+ * rules TranslatePress applies to the href of an <a> tag found in the markup of the page.
+ *
+ * @since 3.3.5
+ *
+ * @param string $url URL as stored by Slider Revolution.
+ * @return string
+ */
+function trp_slider_revolution_get_link_for_current_language( $url ) {
+    if ( ! is_string( $url ) ) {
+        return $url;
+    }
+
+    $trimmed_url = trim( $url );
+
+    // Skip empty values, anchors and non http(s) schemes such as mailto:, tel: or javascript:.
+    if ( $trimmed_url === '' || strpos( $trimmed_url, '#' ) === 0 ) {
+        return $url;
+    }
+    if ( preg_match( '/^[a-z][a-z0-9+.-]*:/i', $trimmed_url ) && stripos( $trimmed_url, 'http' ) !== 0 ) {
+        return $url;
+    }
+
+    // Slider Revolution stores protocol relative URLs ( //example.com/page ) when the Protocol
+    // option of the action is left on auto. Resolve them so that the host can be compared, then
+    // put the URL back in the form it was stored in.
+    $is_protocol_relative = ( strpos( $trimmed_url, '//' ) === 0 );
+    if ( $is_protocol_relative ) {
+        $trimmed_url = ( is_ssl() ? 'https:' : 'http:' ) . $trimmed_url;
+    }
+
+    // Anything that is neither absolute nor starting at the root of the site is relative to the
+    // current path ( or a host name typed without a protocol ). Adding a language would break it.
+    if ( ! preg_match( '#^https?://#i', $trimmed_url ) && strpos( $trimmed_url, '/' ) !== 0 ) {
+        return $url;
+    }
+
+    global $TRP_LANGUAGE;
+
+    $trp                 = TRP_Translate_Press::get_trp_instance();
+    $settings            = $trp->get_component( 'settings' )->get_settings();
+    $url_converter       = $trp->get_component( 'url_converter' );
+    $translation_render  = $trp->get_component( 'translation_render' );
+
+    if ( ! is_object( $url_converter ) || ! is_object( $translation_render ) ) {
+        return $url;
+    }
+
+    $default_language        = $settings['default-language'];
+    $subdirectory_on_default = ( isset( $settings['add-subdirectory-to-default-language'] ) && $settings['add-subdirectory-to-default-language'] === 'yes' );
+
+    if ( $settings['force-language-to-custom-links'] !== 'yes' ) {
+        return $url;
+    }
+    if ( $TRP_LANGUAGE === $default_language && ! $subdirectory_on_default ) {
+        return $url;
+    }
+
+    $local_url         = $translation_render->maybe_is_local_url( $trimmed_url, home_url() );
+    $language_from_url = $url_converter->get_lang_from_url_string( $local_url );
+
+    if ( $translation_render->is_external_link( $local_url, home_url() ) ||
+         $translation_render->is_admin_link( $local_url ) ||
+         $url_converter->url_is_file( $local_url ) ||
+         ( $language_from_url !== null && ! ( $subdirectory_on_default && $language_from_url === $default_language ) ) ) {
+        return $url;
+    }
+
+    /**
+     * Run the URL through the same filter that TRP_Translation_Render::handle_custom_links_and_forms()
+     * applies to the href of an <a> tag, so that Slider Revolution links obey the "Do not translate
+     * certain paths" setting and any other filter hooked to it.
+     *
+     * The fourth argument is the <a> node that the URL was found on. There is no such node here,
+     * the URL comes from the slider data, so null is passed instead.
+     */
+    $new_url = apply_filters( 'trp_force_custom_links', $url_converter->get_url_for_language( $TRP_LANGUAGE, $local_url, '' ), $local_url, $TRP_LANGUAGE, null );
+
+    if ( ! is_string( $new_url ) || $new_url === '' ) {
+        return $url;
+    }
+
+    if ( $is_protocol_relative ) {
+        $new_url = preg_replace( '#^https?://#i', '//', $new_url );
+    }
+
+    return $new_url;
+}
+
+/**
+ * Compatibility with Shiptastic for WooCommerce (used by WooCommerce Germanized for shipments)
+ *
+ * Shipment and return emails take their language from the order stored in $TRP_EMAIL_ORDER.
+ * Shiptastic sets it on its *_notification hooks at priority 10, which is also the priority of the
+ * email's trigger(). When the WooCommerce mailer is built before Shiptastic registers its callback
+ * (e.g. by an email builder plugin), the email is sent first and falls back to the language of the
+ * admin request. Partial shipments are affected most, since they do not change the order status.
+ * Storing the order at priority 5 removes that dependency on hook registration order.
+ */
+add_action( 'init', 'trp_shiptastic_add_email_order_hooks' );
+function trp_shiptastic_add_email_order_hooks(){
+    if ( !trp_class_exists( '\Vendidero\Shiptastic\Emails' ) || !is_callable( array( '\Vendidero\Shiptastic\Emails', 'get_email_notification_hooks' ) ) ) {
+        return;
+    }
+
+    foreach ( \Vendidero\Shiptastic\Emails::get_email_notification_hooks() as $hook ) {
+        add_action( $hook . '_notification', 'trp_shiptastic_store_email_order', 5, 1 );
+    }
+
+    // Shipment emails sent directly, e.g. from WooCommerce order fulfillments
+    add_action( 'woocommerce_shiptastic_shipment_notify_customer', 'trp_shiptastic_store_email_order', 5, 1 );
+}
+
+function trp_shiptastic_store_email_order( $shipment_id ){
+    if ( !function_exists( 'wc_stc_get_shipment' ) ) {
+        return;
+    }
+
+    $shipment = wc_stc_get_shipment( $shipment_id );
+
+    if ( $shipment && $shipment->get_order_id() ) {
+        global $TRP_EMAIL_ORDER;
+        $TRP_EMAIL_ORDER = $shipment->get_order_id();
+    }
 }
