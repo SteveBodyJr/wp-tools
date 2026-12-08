@@ -113,15 +113,15 @@
         "beaver-press": {
             "slug": "beaver-press",
             "name": "Beaver Press",
-            "version": "3.2.1",
+            "version": "3.2.2",
             "description": "Translate the whole website into other languages with Claude, ChatGPT, DeepSeek, Gemini, DeepL or any OpenAI-compatible model: language switcher, visual editor, translated addresses, sitemaps and for…",
             "requires": "6.5",
             "requires_php": "8.0",
             "tested": "7.0",
             "author": "Digital Beaver",
             "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-press",
-            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-press-3.2.1/beaver-press-3.2.1.zip",
-            "sha256": "dfb45d5e63b527c46640fcf6e1f204e25ef445c31bace3104580f2db76ad40ae",
+            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-press-3.2.2/beaver-press-3.2.2.zip",
+            "sha256": "57fe8d614c15471656fb1032c402ba8bdde5ec113aa3bfeaffc129715e96602b",
             "icons": {
                 "1x": "https://raw.githubusercontent.com/SteveBodyJr/wp-tools/main/beaver-press/assets/icon-128x128.png",
                 "2x": "https://raw.githubusercontent.com/SteveBodyJr/wp-tools/main/beaver-press/assets/icon-256x256.png"
