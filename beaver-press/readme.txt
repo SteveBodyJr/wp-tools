@@ -4,7 +4,7 @@ Tags: safari, tourism, multilingual, translation, multilingual seo
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.0
-Stable tag: 3.2.1
+Stable tag: 3.2.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -76,6 +76,9 @@ Beaver Press is free software under the GNU General Public License v2 or later; 
 The translation engine in engine/ is TranslatePress - Multilingual 3.4.1 (free edition), Copyright 2017 Cozmoslabs, licensed under the GNU General Public License v2 or later, included without changes. Source: https://wordpress.org/plugins/translatepress-multilingual/ (code: https://plugins.svn.wordpress.org/translatepress-multilingual/tags/3.4.1/). Its own licence and copyright notices, and those of the libraries it bundles, remain in its files. Beaver Press is not affiliated with or endorsed by Cozmoslabs. No code from paid editions is included.
 
 == Changelog ==
+
+= 3.2.2 =
+* Language sitemaps list the translated home page again on a site at the domain root. Each language sitemap had listed https://example.com/ (the original home) instead of https://example.com/fr/: the engine's sitemap check reads the current request when an address has no path, and inside a sitemap request that check said yes, so the home address came back untranslated. Sites in a subfolder were not affected. Nothing else changes.
 
 = 3.2.1 =
 * New command `wp beaver-press missing [<url>...] [--all] [--languages=...] [--format=table|csv|json|summary] [--file=...]`: every text a page still misses, whole and exactly as the engine stores it, ready for an import script. The Pages tab keeps showing the first 5 (cut to 160 characters); filling a page from that list took several rounds. The page is opened as a visitor (a language that is not public yet: as an administrator, with a cookie held in memory only), so nothing is sent to a paid provider. The request is signed and grants nothing else.

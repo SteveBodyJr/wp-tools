@@ -233,12 +233,33 @@ final class BP_Run {
 	/**
 	 * A default-language URL in another language.
 	 *
+	 * The engine asks is_sitemap_path() whether the address itself is a sitemap file, but for a path
+	 * of "/" (or none) that check reads the current request instead. Inside a sitemap request it then
+	 * says yes, and the home page of a site at the domain root came back untranslated: every language
+	 * sitemap listed https://example.com/ instead of https://example.com/fr/. For that one call the
+	 * engine sees a neutral request address; every other address and request is converted as before.
+	 *
 	 * @param string $url      URL.
 	 * @param string $language Language code.
 	 * @return string
 	 */
 	public static function url_in( $url, $language ) {
 		$converter = TRP_Translate_Press::get_trp_instance()->get_component( 'url_converter' );
+		$path      = (string) wp_parse_url( (string) $url, PHP_URL_PATH );
+		if ( ( '' === $path || '/' === $path ) && $converter->is_sitemap_path( '' ) ) {
+			$had = array_key_exists( 'REQUEST_URI', $_SERVER );
+			$was = $had ? $_SERVER['REQUEST_URI'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- restored as it was.
+			$_SERVER['REQUEST_URI'] = '/';
+			try {
+				return (string) $converter->get_url_for_language( $language, $url, '' );
+			} finally {
+				if ( $had ) {
+					$_SERVER['REQUEST_URI'] = $was;
+				} else {
+					unset( $_SERVER['REQUEST_URI'] );
+				}
+			}
+		}
 		return (string) $converter->get_url_for_language( $language, $url, '' );
 	}
 

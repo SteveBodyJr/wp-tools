@@ -27,6 +27,7 @@ tests), `BP_TEST_SLUG` (a translated language's URL slug, default `fr`), `PHP_BI
 
 | Test | Covers |
 |---|---|
+| test-sitemap-home.php | the home page of a root-domain site keeps its language in the language sitemaps (3.2.2) |
 | test-keys-providers.php | encrypted keys, provider requests, errors never showing keys |
 | test-engine-settings.php | engine panel, sanitising, models, test connection |
 | test-batches.php | batches, checks, placeholders, DeepL, Claude schema, give-up list; 3.0.1: a cut-off batch split (only the failing text counted), no credit stops as `bp_http_402`, JSON inside a sentence read, Haiku 5.5 effort and price |
