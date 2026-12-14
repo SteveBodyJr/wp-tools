@@ -102,8 +102,21 @@ single post for `verify_post_language()` to check — it's a list the query
 itself builds, not a resolved singular object — so `Beaver_Translate_Router::
 filter_query_by_language()` restricts the underlying query instead, on
 `pre_get_posts`: a `/fr/` archive only ever lists posts actually translated
-into French. Requesting the site's default language leaves every query
-untouched, exactly as visiting the plain URLs always has.
+into French. Since 1.5.1 the default language is filtered too: every
+front-end list (main query and secondary queries alike) leaves translations
+out, so a French post never appears on an English page. Skipped: wp-admin,
+REST, cron, WP-CLI, singular main queries, queries for particular posts (`p`,
+`page_id`, `name`, `pagename`, `post__in`, `post_name__in`,
+`post_parent__in`), queries that mention this plugin's own meta keys, and any
+query carrying `'beaver_translate_all_languages' => true`. On other languages
+only the main query is narrowed, so a theme block with nothing translated
+yet falls back to the original posts. The clause is always added in its own
+AND wrapper: appended to another plugin's OR meta query, it would be ignored.
+
+Every post and meta write goes through `wp_slash()` first, because
+`wp_insert_post()`, `wp_update_post()` and the `*_post_meta()` functions all
+strip one level of slashes. Test: `php tests/test-lists-and-slashes.php
+/path/to/wp http://site/base fr` (no AI call is made).
 
 ## Taxonomy term names
 

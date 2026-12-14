@@ -28,7 +28,7 @@ already bundles, and nothing that assumes a persistent object cache.
 | [beaver-shield](beaver-shield/README.md) | 1.1.0 | Strips version and component detail, closes user enumeration, adds security headers, and scans the site to show the result. Every switch is reversible. |
 | [beaver-sync](beaver-sync/README.md) | 1.0.0 | Brings the live site's media down to a local copy over HTTPS. Read-only on the live site. |
 | [beaver-shutter](beaver-shutter/README.md) | 1.0.0 | Puts a holding page over the front end for a launch window or a migration, and takes it off again. wp-admin is never touched. |
-| [beaver-translate](beaver-translate/README.md) | 1.5.0 | AI-drafted translations for posts and pages, reviewed by a human before anything goes live, each published at its own /fr/ address. |
+| [beaver-translate](beaver-translate/README.md) | 1.5.1 | AI-drafted translations for posts and pages, reviewed by a human before anything goes live, each published at its own /fr/ address. |
 | [beaver-updates](beaver-updates/README.md) | 1.3.0 | Puts the others into Plugins → Updates, and lists the ones a site is missing so they can be added in a click. |
 
 Each folder has its own README covering how that plugin works and why it makes

@@ -121,7 +121,7 @@ class Beaver_Translate_SEO_Bridge {
 			return;
 		}
 
-		update_post_meta( $draft_id, $meta_key, $translated );
+		update_post_meta( $draft_id, $meta_key, wp_slash( $translated ) );
 	}
 
 	/**
@@ -143,6 +143,6 @@ class Beaver_Translate_SEO_Bridge {
 			return;
 		}
 
-		update_post_meta( $draft_id, $meta_key, $value );
+		update_post_meta( $draft_id, $meta_key, wp_slash( $value ) );
 	}
 }

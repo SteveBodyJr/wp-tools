@@ -213,34 +213,38 @@ class Beaver_Translate_Router {
 	}
 
 	/**
-	 * Restricts a non-singular main query — an archive, the posts-page
-	 * front page, a date or author archive, a feed sharing any of those
-	 * queries — to the requested language's own posts.
+	 * Keeps each language's lists to that language's posts.
 	 *
 	 * verify_post_language() below only ever has one resolved post to check
-	 * a language against, after the query already ran. An archive has no
-	 * single post to check — it is a list the query itself builds — so the
-	 * only way to keep a `/fr/` category or date archive from listing
-	 * English posts alongside French ones is to shape the query before it
-	 * runs, not inspect its result afterward. A feed reuses whichever of
-	 * these queries backs it, so filtering here covers it too without a
-	 * separate check.
+	 * a language against, after the query already ran. A list has no single
+	 * post to check, so the only way to keep it to one language is to shape
+	 * the query before it runs.
 	 *
-	 * Every post this plugin creates carries its own language in postmeta;
-	 * a post that predates this plugin, or was simply never translated,
-	 * carries none. Requesting the site's default language leaves that
-	 * meaning what it already means everywhere else in this class — "no
-	 * language filtering, nothing about this request changes" — while
-	 * requesting any other configured language narrows the query to only
-	 * what was actually translated into it, term-name mislabelling aside
-	 * (see the note on taxonomy terms elsewhere in this plugin).
+	 * Every post this plugin creates carries its own language in postmeta; a
+	 * post that predates this plugin, or was never translated, carries none.
+	 *
+	 * - On the default language, every front-end list leaves translations
+	 *   out: the main query (archives, search, feeds) and the theme's own
+	 *   queries alike, such as a home page "featured tours" block. Until
+	 *   1.5.1 nothing was filtered here, so a published French tour showed up
+	 *   on the English tours page and in English search.
+	 * - On any other language, the non-singular main query is narrowed to
+	 *   that language's translations, as before. Secondary queries are left
+	 *   alone there, so a block with nothing translated yet falls back to the
+	 *   original posts rather than going empty.
+	 *
+	 * Left alone everywhere: wp-admin, REST, cron and WP-CLI, singular main
+	 * queries, lookups of particular posts (by ID, slug or parent list), and
+	 * any query that already asks about this plugin's own meta keys. A query
+	 * can opt out with `'beaver_translate_all_languages' => true`.
 	 *
 	 * @since 1.5.0
+	 * @since 1.5.1 Default-language lists, secondary queries included, leave translations out.
 	 *
 	 * @param WP_Query $query The query being filtered.
 	 */
 	public static function filter_query_by_language( $query ) {
-		if ( is_admin() || ! $query->is_main_query() || $query->is_singular() ) {
+		if ( ! self::should_filter( $query ) ) {
 			return;
 		}
 
@@ -248,17 +252,73 @@ class Beaver_Translate_Router {
 		$default   = Beaver_Translate_Languages::default_code();
 
 		if ( $default === $requested ) {
-			return;
+			$clause = array(
+				'key'     => Beaver_Translate_Translator::META_LANGUAGE,
+				'compare' => 'NOT EXISTS',
+			);
+		} else {
+			if ( ! $query->is_main_query() ) {
+				return;
+			}
+
+			$clause = array(
+				'key'   => Beaver_Translate_Translator::META_LANGUAGE,
+				'value' => $requested,
+			);
 		}
 
-		$meta_query = (array) $query->get( 'meta_query' );
+		$meta_query = $query->get( 'meta_query' );
+		$meta_query = is_array( $meta_query ) ? $meta_query : array();
 
-		$meta_query[] = array(
-			'key'   => Beaver_Translate_Translator::META_LANGUAGE,
-			'value' => $requested,
+		// Wrapped, so an existing OR relation cannot swallow this clause.
+		$query->set(
+			'meta_query',
+			$meta_query ? array( 'relation' => 'AND', $meta_query, $clause ) : array( $clause )
 		);
+	}
 
-		$query->set( 'meta_query', $meta_query );
+	/**
+	 * Whether a query is a front-end list this plugin should narrow.
+	 *
+	 * @since 1.5.1
+	 *
+	 * @param WP_Query $query The query.
+	 * @return bool
+	 */
+	private static function should_filter( $query ) {
+		if ( is_admin() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			return false;
+		}
+
+		if ( $query->get( 'beaver_translate_all_languages' ) ) {
+			return false;
+		}
+
+		if ( $query->is_main_query() && $query->is_singular() ) {
+			return false;
+		}
+
+		// Asking for particular posts: whoever asked knows which ones.
+		foreach ( array( 'p', 'page_id', 'name', 'pagename', 'attachment_id', 'post__in', 'post_name__in', 'post_parent__in' ) as $var ) {
+			if ( ! empty( $query->get( $var ) ) ) {
+				return false;
+			}
+		}
+
+		$types = $query->get( 'post_type' );
+
+		if ( in_array( $types, array( 'nav_menu_item', 'attachment', 'revision', 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_navigation', 'wp_block' ), true ) ) {
+			return false;
+		}
+
+		// A query about translations themselves.
+		$keys = wp_json_encode( array( $query->get( 'meta_key' ), $query->get( 'meta_query' ) ) );
+
+		if ( false !== strpos( (string) $keys, '_beaver_translate_' ) ) {
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

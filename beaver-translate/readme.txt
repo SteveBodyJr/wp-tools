@@ -6,7 +6,7 @@ Tags: translation, multilingual, ai, languages
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -76,6 +76,11 @@ No. Only translations get a language prefix; the site's default language keeps e
 Anything already translated into that language stays published, but becomes reachable only at its plain, unprefixed address rather than through any `/xx/` prefix — it will not loop, error, or disappear.
 
 == Changelog ==
+
+= 1.5.1 =
+* Fixed translations showing on default-language pages. A published French post appeared on the English archive, in English search and in theme blocks such as "featured tours", because nothing filtered default-language queries. Every front-end list in the default language now leaves translations out, the theme's own queries included. Lookups of particular posts (by ID, slug or parent) and queries about this plugin's own fields are left alone; a query can opt out with `'beaver_translate_all_languages' => true`.
+* Fixed the language filter on prefixed archives doing nothing when another plugin had already set an OR meta query (the ATT theme's tour visibility does): the clause was added inside the OR group, so a `/fr/` archive listed every post. It is now added alongside it, so a `/fr/` archive really lists only French translations. On a site with few translations those pages will be shorter.
+* Fixed backslashes being stripped when a translation is created or published: block attributes such as `\u0022`, paths and regular expressions in the text, and custom fields holding JSON (Elementor's page data among them) lost every backslash, because post and meta writes were not slashed first. Content, custom fields, SEO fields and term names are now written intact.
 
 = 1.5.0 =
 * Fixed a language-prefixed archive, the posts-page front page, or a feed being able to list posts in every language at once, English included — the rewrite duplication that makes `/fr/category/wildlife/` resolve at all was never paired with anything that filtered what such a listing actually shows. Any non-singular request now restricts the main query to posts actually translated into the requested language, the same way a single post or page was already being verified.

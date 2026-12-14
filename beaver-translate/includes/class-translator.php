@@ -132,11 +132,14 @@ class Beaver_Translate_Translator {
 		// fresh insert here costs nothing and avoids a WP_Error from
 		// wp_update_post() if that cleanup was ever bypassed (a direct
 		// database delete, for instance).
+		// wp_insert_post() and wp_update_post() strip one level of slashes,
+		// which without this takes the backslash out of every \u0022 in a
+		// block's attributes and every C:\path in the text.
 		if ( $reuse_post_id > 0 && false !== get_post_type( $reuse_post_id ) ) {
 			$post_data['ID'] = $reuse_post_id;
-			$result           = wp_update_post( $post_data, true );
+			$result           = wp_update_post( wp_slash( $post_data ), true );
 		} else {
-			$result = wp_insert_post( $post_data, true );
+			$result = wp_insert_post( wp_slash( $post_data ), true );
 		}
 
 		if ( is_wp_error( $result ) ) {
@@ -269,8 +272,10 @@ class Beaver_Translate_Translator {
 			foreach ( $values as $value ) {
 				// get_post_meta() without a single-key argument returns every
 				// value already serialized to a string; writing that string
-				// straight back in would double-serialize it.
-				add_post_meta( $destination_id, $meta_key, maybe_unserialize( $value ) );
+				// straight back in would double-serialize it. add_post_meta()
+				// strips one level of slashes, so they are added first: an
+				// Elementor page's JSON is full of them.
+				add_post_meta( $destination_id, $meta_key, wp_slash( maybe_unserialize( $value ) ) );
 			}
 		}
 	}
@@ -383,7 +388,7 @@ class Beaver_Translate_Translator {
 				continue;
 			}
 
-			update_post_meta( $destination_id, $meta_key, $new_value );
+			update_post_meta( $destination_id, $meta_key, wp_slash( $new_value ) );
 		}
 	}
 
@@ -488,11 +493,13 @@ class Beaver_Translate_Translator {
 			}
 
 			$updated = wp_update_post(
-				array(
-					'ID'           => $live_id,
-					'post_title'   => $pending->post_title,
-					'post_content' => $pending->post_content,
-					'post_excerpt' => $pending->post_excerpt,
+				wp_slash(
+					array(
+						'ID'           => $live_id,
+						'post_title'   => $pending->post_title,
+						'post_content' => $pending->post_content,
+						'post_excerpt' => $pending->post_excerpt,
+					)
 				),
 				true
 			);
@@ -531,7 +538,7 @@ class Beaver_Translate_Translator {
 					if ( '' === $value ) {
 						delete_post_meta( $live_id, $seo_meta_key );
 					} else {
-						update_post_meta( $live_id, $seo_meta_key, $value );
+						update_post_meta( $live_id, $seo_meta_key, wp_slash( $value ) );
 					}
 				}
 			}

@@ -3,7 +3,7 @@
  * Plugin Name:       Beaver Translate
  * Plugin URI:        https://digitalbeavertz.com/
  * Description:       AI-drafted translations for posts and pages, reviewed by a human before anything goes live — nothing is ever auto-published. Each language gets its own address (example.com/fr/…), with the site's default language left exactly where it already was. Works with Claude, ChatGPT, DeepSeek, Gemini or any OpenAI-compatible endpoint.
- * Version:           1.5.0
+ * Version:           1.5.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Digital Beaver
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BEAVER_TRANSLATE_VERSION', '1.5.0' );
+define( 'BEAVER_TRANSLATE_VERSION', '1.5.1' );
 define( 'BEAVER_TRANSLATE_FILE', __FILE__ );
 define( 'BEAVER_TRANSLATE_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BEAVER_TRANSLATE_URL', plugin_dir_url( __FILE__ ) );

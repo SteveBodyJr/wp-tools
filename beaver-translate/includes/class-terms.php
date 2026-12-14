@@ -180,7 +180,7 @@ class Beaver_Translate_Terms {
 				continue;
 			}
 
-			update_term_meta( $term_id, $meta_key, $new_name );
+			update_term_meta( $term_id, $meta_key, wp_slash( $new_name ) );
 			++$written;
 		}
 
