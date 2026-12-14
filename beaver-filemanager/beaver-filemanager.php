@@ -3,7 +3,7 @@
  * Plugin Name:       Beaver FileManager
  * Plugin URI:        https://digitalbeavertz.com/
  * Description:       A full file manager inside wp-admin: browse, search, upload, download, zip, chmod and edit any file on the site with syntax highlighting, PHP syntax checking, automatic backups and a restorable trash.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Digital Beaver
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BEAVER_FM_VERSION', '1.1.0' );
+define( 'BEAVER_FM_VERSION', '1.2.0' );
 define( 'BEAVER_FM_FILE', __FILE__ );
 define( 'BEAVER_FM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BEAVER_FM_URL', plugin_dir_url( __FILE__ ) );

@@ -1611,6 +1611,10 @@
 				okLabel: i18n.btnExtract,
 				onOk: function () {
 					request( 'unzip', { path: entry.path, dest: state.path } ).then( function ( data ) {
+						( data.errors || [] ).forEach( function ( message ) {
+							toast( message, 'error' );
+						} );
+
 						toast( fmt( i18n.extracted, data.files ), 'success' );
 						delete state.tree[ state.path ];
 						refresh();

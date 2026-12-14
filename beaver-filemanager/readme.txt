@@ -6,7 +6,7 @@ Tags: file manager, file editor, code editor, ftp, backup
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,12 @@ Designed and built by [Digital Beaver](https://digitalbeavertz.com/) — WordPre
 
 == Changelog ==
 
+= 1.2.0 =
+* Security: new PHP and server-config files are now refused by default. Uploading, creating, renaming to or unzipping `.php`, `.phtml`, `.phar` and similar files, or `.htaccess`, `.user.ini`, `php.ini` and `web.config`, needs the new "Allow new PHP and server-config files" setting under Safety. Double extensions such as `shell.php.jpg` count too.
+* Editing files that already exist is unchanged, and so is renaming a file that is already PHP (for example `functions.php` to `functions.php.bak`).
+* Unzipping leaves blocked files out and says which ones. On a server without ZipArchive, unzipping is refused while the guard is on, because WordPress's fallback cannot leave files out.
+* Existing sites get the guard switched on when they update. Developers can override it with the `beaver_fm_allow_executable` filter.
+
 = 1.1.0 =
 * Added the Digital Beaver maker's mark to the file manager, activity log and settings screens, and to the admin footer on those screens.
 
@@ -132,6 +138,9 @@ Designed and built by [Digital Beaver](https://digitalbeavertz.com/) — WordPre
 * Restorable trash, activity log, read-only mode and `DISALLOW_FILE_EDIT` support.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Security release. New PHP and .htaccess files are blocked by default; turn on "Allow new PHP and server-config files" in Settings when a job needs one.
 
 = 1.1.0 =
 Adds Digital Beaver branding to the plugin screens.

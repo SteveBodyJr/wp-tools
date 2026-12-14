@@ -23,12 +23,15 @@ uninstall.php                 Removes options and private storage on delete
 
 ## The security model
 
-Four things are enforced, in this order, on every request that reaches an endpoint:
+Five things are enforced, in this order, on every request that reaches an endpoint:
 
 1. **Nonce** — `check_ajax_referer( 'beaver_fm_ajax' )`, or `wp_verify_nonce()` for the two streaming endpoints, which are browser navigations rather than fetches.
 2. **Capability** — `manage_options` by default, filterable through `beaver_fm_capability`.
 3. **Write policy** — read-only mode, `DISALLOW_FILE_EDIT`, and the `beaver_fm_can_write` filter. Endpoints that change something call `guard( true )`; the check lives at the endpoint, not in the interface.
 4. **The jail** — `Beaver_FM_Filesystem::resolve()`.
+5. **The executable guard** (since 1.2.0) — while "Allow new PHP and server-config files" is off (the default), `Beaver_FM_Filesystem::refuse_executable()` stops any operation that would bring a *new* runnable file into existence: upload, create, rename (unless the old name was already executable) and unzip (blocked entries are skipped and reported). `is_executable_name()` checks every dot-separated part of the name against `EXECUTABLE_EXTENSIONS`, plus the exact names in `SERVER_CONFIG_NAMES` (`.htaccess`, `.user.ini`, `php.ini`, `web.config`), ignoring case, trailing dots and spaces, and anything after a colon. Editing existing files, copy and move are not guarded: they keep names that already exist, so they bring in no new code. Zip archives are always named `.zip`. On a server without ZipArchive, unzipping is refused while the guard is on, because `unzip_file()` cannot skip entries.
+
+What the guard does not do: an admin who can write can still change an existing PHP file in the editor. On a live site where nobody needs that, define `DISALLOW_FILE_EDIT` (the plugin honours it) or do not install the plugin.
 
 `resolve()` is the piece worth reading. It takes an untrusted relative path and:
 
@@ -74,6 +77,7 @@ beaver-fm-{key}/
 | --- | --- | --- |
 | `beaver_fm_capability` | `manage_options` | Capability required to use the manager |
 | `beaver_fm_can_write` | `true` | Last word on whether writes are permitted |
+| `beaver_fm_allow_executable` | the setting (off) | Whether new PHP / server-config files may be created |
 
 ## Constants
 

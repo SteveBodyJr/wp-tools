@@ -21,6 +21,96 @@ defined( 'ABSPATH' ) || exit;
 class Beaver_FM_Filesystem {
 
 	/**
+	 * Extensions a web server may run as code.
+	 *
+	 * Checked against every dot-separated part of a name, so `shell.php.jpg`
+	 * counts too: older Apache setups that map PHP with `AddHandler` run it.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @var string[]
+	 */
+	const EXECUTABLE_EXTENSIONS = array(
+		'php', 'php3', 'php4', 'php5', 'php6', 'php7', 'php8', 'phtml', 'pht', 'phar', 'phps', 'phpt', 'pgif',
+		'shtml', 'shtm', 'stm', 'cgi', 'pl', 'asp', 'aspx', 'jsp', 'jspx',
+	);
+
+	/**
+	 * File names that change how the server treats other files.
+	 *
+	 * A new `.htaccess` or `.user.ini` can make a harmless-looking `.jpg` run
+	 * as PHP, so these are guarded like code.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @var string[]
+	 */
+	const SERVER_CONFIG_NAMES = array( '.htaccess', '.user.ini', 'php.ini', 'web.config' );
+
+	/**
+	 * Whether a file name is one the server could run, or one that changes what
+	 * the server runs.
+	 *
+	 * Case is ignored, and trailing dots, spaces and anything after a colon
+	 * are dropped first, because Windows filesystems quietly do the same.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $name A bare file name, not a path.
+	 * @return bool
+	 */
+	public static function is_executable_name( $name ) {
+		$name = strtolower( (string) $name );
+
+		$colon = strpos( $name, ':' );
+
+		if ( false !== $colon ) {
+			$name = substr( $name, 0, $colon );
+		}
+
+		$name = rtrim( $name, ". \t" );
+
+		if ( in_array( $name, self::SERVER_CONFIG_NAMES, true ) ) {
+			return true;
+		}
+
+		$parts = explode( '.', $name );
+
+		array_shift( $parts );
+
+		foreach ( $parts as $part ) {
+			if ( in_array( trim( $part ), self::EXECUTABLE_EXTENSIONS, true ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Refuses a new executable file while the setting forbids them.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $name File name about to be created.
+	 * @return WP_Error|null An error to return, or null when the name is fine.
+	 */
+	public static function refuse_executable( $name ) {
+		if ( Beaver_FM_Settings::allows_executable() || ! self::is_executable_name( $name ) ) {
+			return null;
+		}
+
+		return new WP_Error(
+			'beaver_fm_executable_blocked',
+			sprintf(
+				/* translators: %s: file name. */
+				__( '“%s” would be a PHP or server-config file, and new ones are switched off. Turn on “Allow new PHP and server-config files” in Settings if you really need it.', 'beaver-filemanager' ),
+				wp_basename( (string) $name )
+			)
+		);
+	}
+
+	/**
 	 * Extensions the editor will open as text.
 	 *
 	 * @var string[]
@@ -1453,6 +1543,12 @@ class Beaver_FM_Filesystem {
 			return $name;
 		}
 
+		$refused = self::refuse_executable( $name );
+
+		if ( $refused ) {
+			return $refused;
+		}
+
 		$dir = self::resolve( $dir_relative, true );
 
 		if ( is_wp_error( $dir ) ) {
@@ -1619,6 +1715,19 @@ class Beaver_FM_Filesystem {
 
 		if ( is_wp_error( $new_name ) ) {
 			return $new_name;
+		}
+
+		/*
+		 * Renaming something that is already code (functions.php to
+		 * functions.php.bak, or back) adds nothing new. Turning a text file or
+		 * an image into code is how an upload becomes a webshell.
+		 */
+		if ( ! self::is_executable_name( wp_basename( $absolute ) ) ) {
+			$refused = self::refuse_executable( $new_name );
+
+			if ( $refused ) {
+				return $refused;
+			}
 		}
 
 		$dir    = dirname( $absolute );
@@ -2102,6 +2211,20 @@ class Beaver_FM_Filesystem {
 			return $name;
 		}
 
+		/*
+		 * Check the name as sent too: sanitize_file_name() strips the dot from
+		 * `.htaccess`, which would otherwise save it quietly under another name.
+		 */
+		$refused = self::refuse_executable( wp_basename( (string) $file['name'] ) );
+
+		if ( ! $refused ) {
+			$refused = self::refuse_executable( $name );
+		}
+
+		if ( $refused ) {
+			return $refused;
+		}
+
 		$ext = strtolower( (string) pathinfo( $name, PATHINFO_EXTENSION ) );
 
 		if ( in_array( $ext, Beaver_FM_Settings::blocked_extensions(), true ) ) {
@@ -2358,7 +2481,20 @@ class Beaver_FM_Filesystem {
 			return new WP_Error( 'beaver_fm_not_writable', __( 'The destination folder is read-only for the web server.', 'beaver-filemanager' ) );
 		}
 
+		$guarded = ! Beaver_FM_Settings::allows_executable();
+
 		if ( ! class_exists( 'ZipArchive' ) ) {
+			/*
+			 * WordPress's fallback extracts everything at once, so there is no
+			 * chance to leave the PHP files out. Refuse rather than unpack them.
+			 */
+			if ( $guarded ) {
+				return new WP_Error(
+					'beaver_fm_executable_blocked',
+					__( 'This server has no ZipArchive, so the archive cannot be checked for PHP files before unpacking. Turn on “Allow new PHP and server-config files” in Settings to unpack it anyway.', 'beaver-filemanager' )
+				);
+			}
+
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 
 			WP_Filesystem();
@@ -2381,6 +2517,7 @@ class Beaver_FM_Filesystem {
 		}
 
 		$written = 0;
+		$skipped = array();
 
 		for ( $i = 0; $i < $zip->numFiles; $i++ ) {
 			$name = $zip->getNameIndex( $i );
@@ -2404,6 +2541,11 @@ class Beaver_FM_Filesystem {
 
 			if ( $is_dir ) {
 				wp_mkdir_p( $target );
+				continue;
+			}
+
+			if ( $guarded && self::is_executable_name( wp_basename( $clean ) ) ) {
+				$skipped[] = $clean;
 				continue;
 			}
 
@@ -2438,9 +2580,36 @@ class Beaver_FM_Filesystem {
 
 		$zip->close();
 
-		Beaver_FM_Logger::record( 'unzip', self::relative( $absolute ), sprintf( '%d files', $written ) );
+		$note = sprintf( '%d files', $written );
 
-		return array( 'files' => $written );
+		if ( $skipped ) {
+			$note .= sprintf( ', %d PHP/config skipped', count( $skipped ) );
+		}
+
+		Beaver_FM_Logger::record( 'unzip', self::relative( $absolute ), $note );
+
+		$errors = array();
+
+		if ( $skipped ) {
+			$shown    = array_slice( $skipped, 0, 5 );
+			$errors[] = sprintf(
+				/* translators: 1: number of files, 2: comma-separated file names. */
+				_n(
+					'%1$d PHP or server-config file was left out: %2$s. Turn on “Allow new PHP and server-config files” in Settings to unpack it.',
+					'%1$d PHP or server-config files were left out: %2$s. Turn on “Allow new PHP and server-config files” in Settings to unpack them.',
+					count( $skipped ),
+					'beaver-filemanager'
+				),
+				count( $skipped ),
+				implode( ', ', $shown ) . ( count( $skipped ) > 5 ? ', …' : '' )
+			);
+		}
+
+		return array(
+			'files'   => $written,
+			'skipped' => count( $skipped ),
+			'errors'  => $errors,
+		);
 	}
 
 	/*

@@ -49,8 +49,9 @@ class Beaver_FM_Settings {
 	 * Default settings.
 	 *
 	 * The defaults are deliberately the cautious end of every choice: the site
-	 * root is browsable, but backups and the trash are on and a site that has
-	 * `DISALLOW_FILE_EDIT` set stays read-only until somebody opts out here.
+	 * root is browsable, but backups and the trash are on, a site that has
+	 * `DISALLOW_FILE_EDIT` set stays read-only until somebody opts out here, and
+	 * no new PHP or server-config file can be brought in (since 1.2.0).
 	 *
 	 * @since 1.0.0
 	 *
@@ -66,6 +67,7 @@ class Beaver_FM_Settings {
 			'backups'            => 1,
 			'backup_keep'        => 10,
 			'lint_php'           => 1,
+			'allow_executable'   => 0,
 			'show_hidden'        => 1,
 			'max_edit_mb'        => 4,
 			'max_upload_mb'      => 0,
@@ -164,7 +166,7 @@ class Beaver_FM_Settings {
 			$clean['root'] = 'abspath';
 		}
 
-		foreach ( array( 'readonly', 'override_disallow', 'use_trash', 'backups', 'lint_php', 'show_hidden', 'log_enabled' ) as $flag ) {
+		foreach ( array( 'readonly', 'override_disallow', 'use_trash', 'backups', 'lint_php', 'allow_executable', 'show_hidden', 'log_enabled' ) as $flag ) {
 			$clean[ $flag ] = empty( $input[ $flag ] ) ? 0 : 1;
 		}
 
@@ -285,6 +287,29 @@ class Beaver_FM_Settings {
 		}
 
 		return __( 'Writing is disabled on this site.', 'beaver-filemanager' );
+	}
+
+	/**
+	 * Whether new executable or server-config files may be created.
+	 *
+	 * Off by default. While it is off, uploading, creating, renaming to or
+	 * unzipping a PHP file (or `.htaccess`, `.user.ini` and the like) is
+	 * refused, which is the usual way a stolen admin login becomes a webshell.
+	 * Editing files that already exist is not affected.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return bool
+	 */
+	public static function allows_executable() {
+		/**
+		 * Filters whether new executable files may be created.
+		 *
+		 * @since 1.2.0
+		 *
+		 * @param bool $allowed Value of the "Allow executable files" setting.
+		 */
+		return (bool) apply_filters( 'beaver_fm_allow_executable', (bool) self::value( 'allow_executable', 0 ) );
 	}
 
 	/**
@@ -505,6 +530,17 @@ class Beaver_FM_Settings {
 							<p class="description"><?php esc_html_e( 'This is what stops a stray semicolon from taking the site down. You can still force a save from the editor if you really mean it.', 'beaver-filemanager' ); ?></p>
 						</td>
 					</tr>
+
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Executable files', 'beaver-filemanager' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo $name( 'allow_executable' ); ?>" value="1" <?php checked( $settings['allow_executable'], 1 ); ?>>
+								<?php esc_html_e( 'Allow new PHP and server-config files', 'beaver-filemanager' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( 'While this is off, uploading, creating, renaming to or unzipping PHP files (.php, .phtml, .phar and similar) and server-config files (.htaccess, .user.ini, php.ini, web.config) is refused. Editing files that already exist still works. A hijacked admin account usually drops a new PHP file to take over a site, so turn this on only for the job that needs it, then off again.', 'beaver-filemanager' ); ?></p>
+						</td>
+					</tr>
 				</table>
 
 				<h2 class="title"><?php esc_html_e( 'Limits', 'beaver-filemanager' ); ?></h2>
@@ -535,7 +571,7 @@ class Beaver_FM_Settings {
 						<th scope="row"><label for="beaver-fm-blocked"><?php esc_html_e( 'Never accept uploads of', 'beaver-filemanager' ); ?></label></th>
 						<td>
 							<input type="text" id="beaver-fm-blocked" class="regular-text code" name="<?php echo $name( 'blocked_extensions' ); ?>" value="<?php echo esc_attr( $settings['blocked_extensions'] ); ?>" placeholder="php, phtml, sh">
-							<p class="description"><?php esc_html_e( 'Comma separated extensions. Leave empty to accept anything — this is an administrator tool, not a public form.', 'beaver-filemanager' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Comma separated extensions, on top of the executable files blocked under Safety.', 'beaver-filemanager' ); ?></p>
 						</td>
 					</tr>
 					<tr>
