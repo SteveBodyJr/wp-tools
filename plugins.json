@@ -140,6 +140,19 @@
             "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-pwa-1.0.0/beaver-pwa-1.0.0.zip",
             "sha256": "35cf1a7975c4625ff61aea0b3690f36091a48aa336b49403658b0699d1dd9082"
         },
+        "beaver-shield": {
+            "slug": "beaver-shield",
+            "name": "Beaver Shield",
+            "version": "1.1.0",
+            "description": "Reduces what a site tells the outside world about itself. Strips the WordPress version and generator tags, blocks plugin readme files and user enumeration, adds security headers, and can put a copy d…",
+            "requires": "5.8",
+            "requires_php": "7.4",
+            "tested": "6.8",
+            "author": "Digital Beaver",
+            "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-shield",
+            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-shield-1.1.0/beaver-shield-1.1.0.zip",
+            "sha256": "04cb6285ce8473755e4f7e2d896df6e380db3d280344c20c72df9d081fb49e5d"
+        },
         "beaver-shutter": {
             "slug": "beaver-shutter",
             "name": "Beaver Shutter",
