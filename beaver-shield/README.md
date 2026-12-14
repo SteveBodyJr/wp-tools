@@ -114,7 +114,7 @@ wp beaver-shield scan --format=json  # for diffing across a fleet
 wp beaver-shield status              # what is switched on
 wp beaver-shield login show
 wp beaver-shield login reset         # the recovery path
-wp beaver-shield sync                # rewrite the .htaccess block
+wp beaver-shield sync                # rewrite the .htaccess block, check the site loads
 wp beaver-shield llms                # print llms.txt
 ```
 
@@ -183,6 +183,21 @@ luotech-core is active.
   default for exactly this reason.
 * **CDNs.** Hotlink protection never sees a request served from another domain.
 * **Multisite.** Settings are per site.
+* **Restrictive hosts.** A host whose `AllowOverride` leaves out `Options` (or
+  `AuthConfig`) answers 500 to every request once those lines are in .htaccess.
+  Since 1.1.0 `Beaver_Shield_Htaccess::sync()` probes the home page and a
+  missing file under uploads after writing, retries without `Options -Indexes`
+  on a 500, and restores the original file byte for byte if that does not cure
+  it. The result is stored in the `beaver_shield_server_check` option and shown
+  on the Server tab. A loopback that cannot run leaves `Options -Indexes` out.
+  Filters: `beaver_shield_root_rules`, `beaver_shield_uploads_rules`,
+  `beaver_shield_probe` (the tests use these to simulate a refusing host).
+* **Moved login and redirects.** Since 1.1.0 a redirect to the login page sent
+  to a logged-out visitor, from anywhere but the login page itself, becomes a
+  404. The address still appears where WordPress prints a login link with
+  `wp_login_url()` (a theme's "log in" link, the password-protected post form),
+  because those are links, not redirects. Tests:
+  `php tests/test-login-and-server-check.php /path/to/wp http://site/base`.
 
 ## Files
 

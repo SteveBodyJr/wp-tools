@@ -4,7 +4,7 @@ Tags: security, hardening, privacy, headers, llms.txt
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -145,6 +145,12 @@ first write, everything outside the markers is left alone, and the block is
 removed on deactivation. On nginx it writes nothing and shows you the config to
 paste instead.
 
+After every write it asks the site for its home page and for an address under
+uploads. If either answers 500, which is what happens on hosts that do not
+allow a rule in .htaccess, it tries again without `Options -Indexes` (the usual
+cause) and otherwise puts the file back exactly as it was. The Server tab says
+what happened.
+
 = I moved the login URL and lost it. =
 
 Add `define( 'BEAVER_SHIELD_OFF', true );` to wp-config.php, or run
@@ -165,6 +171,19 @@ host.
 
 == Changelog ==
 
+= 1.1.0 =
+* Security: with a moved login URL, a logged-out visitor to /wp-admin/, /login,
+  /dashboard or wp-signup.php was redirected to the new address, which gave it
+  away. They now get a 404, like wp-login.php. Redirects made by the login page
+  itself, and anything sent to a logged-in user, are unchanged.
+* Server rules are checked after every write. If the site answers 500, the
+  rules are written again without `Options -Indexes`, and if that does not help
+  .htaccess is put back byte for byte. A refused `Options -Indexes` is
+  remembered; "Rewrite the rules now" tries it again. When the check cannot run,
+  `Options -Indexes` is left out and the screen says so.
+* New filters: `beaver_shield_root_rules`, `beaver_shield_uploads_rules`,
+  `beaver_shield_probe`.
+
 = 1.0.0 =
 * First release.
 * Fingerprint reduction: generator, asset versions, discovery links, response
@@ -181,6 +200,10 @@ host.
   Googlebot.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Security release: the moved login URL no longer leaks through /wp-admin/, and
+.htaccess rules that would take the site down are taken back out.
 
 = 1.0.0 =
 First release.

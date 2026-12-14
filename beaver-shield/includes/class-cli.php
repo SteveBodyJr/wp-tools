@@ -137,7 +137,8 @@ class Beaver_Shield_CLI {
 	}
 
 	/**
-	 * Rewrites the server rules from the current settings.
+	 * Rewrites the server rules from the current settings, then checks the
+	 * site still loads and takes them back out if it does not.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -154,13 +155,30 @@ class Beaver_Shield_CLI {
 			return;
 		}
 
-		$written = Beaver_Shield_Htaccess::sync();
+		$written = Beaver_Shield_Htaccess::sync( true );
+		$check   = $written['check'];
+
+		if ( ! empty( $check['restored'] ) ) {
+			WP_CLI::error( 'The site answered 500 after the rules were written, so .htaccess was put back as it was (' . implode( ', ', $check['restored'] ) . '). This host does not allow these rules in .htaccess.' );
+		}
 
 		if ( empty( $written['root'] ) ) {
 			WP_CLI::error( 'Could not write ' . Beaver_Shield_Htaccess::root_file() . '. Check the file permissions.' );
 		}
 
-		WP_CLI::success( 'Server rules written.' );
+		if ( 'unverified' === $check['status'] ) {
+			WP_CLI::warning( 'Rules written, but the site could not be asked whether it still loads, so Options -Indexes was left out. Open the site to confirm it loads.' );
+
+			return;
+		}
+
+		if ( ! empty( $check['options_refused'] ) ) {
+			WP_CLI::warning( 'This host refuses Options -Indexes in .htaccess, so the rules were written without it. The site loads.' );
+
+			return;
+		}
+
+		WP_CLI::success( 'Server rules written, and the site still loads.' );
 	}
 
 	/**

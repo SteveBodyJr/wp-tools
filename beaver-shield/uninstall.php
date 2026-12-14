@@ -25,6 +25,7 @@ if ( defined( 'BEAVER_SHIELD_KEEP_DATA_ON_UNINSTALL' ) && BEAVER_SHIELD_KEEP_DAT
  */
 function beaver_shield_uninstall_site() {
 	delete_option( 'beaver_shield' );
+	delete_option( 'beaver_shield_server_check' );
 	delete_transient( 'beaver_shield_llms_txt' );
 }
 

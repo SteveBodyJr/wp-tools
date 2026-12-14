@@ -203,7 +203,9 @@ class Beaver_Shield_Admin {
 		}
 
 		if ( 'sync' === $action ) {
-			Beaver_Shield_Htaccess::sync();
+			// The button is the way to try again after a host change, so an
+			// earlier refusal of Options -Indexes is forgotten here.
+			Beaver_Shield_Htaccess::sync( true );
 
 			wp_safe_redirect( add_query_arg( 'bs_saved', '1', self::url( 'server' ) ) );
 			exit;
@@ -319,6 +321,40 @@ class Beaver_Shield_Admin {
 		if ( Beaver_Shield_Plugin::suspended() ) {
 			echo '<div class="notice notice-warning"><p>' . esc_html__( 'BEAVER_SHIELD_OFF is set in wp-config.php, so nothing on these screens is being applied. Remove that line to switch the plugin back on.', 'beaver-shield' ) . '</p></div>';
 		}
+
+		$check = Beaver_Shield_Htaccess::last_check();
+
+		if ( ! empty( $check['restored'] ) ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( self::check_message( $check ) ) . '</p></div>';
+		}
+	}
+
+	/**
+	 * One sentence on the last "does the site still load" check.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array $check Result from Beaver_Shield_Htaccess::last_check().
+	 * @return string Empty when there is nothing to report.
+	 */
+	private static function check_message( array $check ) {
+		if ( empty( $check ) ) {
+			return '';
+		}
+
+		if ( ! empty( $check['restored'] ) ) {
+			return __( 'The server answered 500 (site down) after the rules were written, so .htaccess was put back exactly as it was. This host does not allow these rules in .htaccess. Nothing is broken, but the server rules are not in force: ask the host to add them, using the block shown on the Server tab.', 'beaver-shield' );
+		}
+
+		if ( 'unverified' === ( $check['status'] ?? '' ) ) {
+			return __( 'The rules were written, but the site could not be asked whether it still loads (it could not reach itself, or was already answering 500). “Options -Indexes” was left out to be safe, because it is the rule most likely to take a site down. Open the site in a browser to confirm it loads, then use “Rewrite the rules now” to try again.', 'beaver-shield' );
+		}
+
+		if ( ! empty( $check['options_refused'] ) ) {
+			return __( 'This host refuses “Options -Indexes” in .htaccess (it took the site down with a 500 for a moment), so the rules were written without it. Folder listings are not blocked by the server; the empty index.php files WordPress and most plugins ship still stop most of them. “Rewrite the rules now” tries it again.', 'beaver-shield' );
+		}
+
+		return __( 'The rules were written and the site still loads.', 'beaver-shield' );
 	}
 
 	/**
@@ -559,7 +595,7 @@ class Beaver_Shield_Admin {
 					<span class="beaver-shield-prefix"><?php echo esc_html( trailingslashit( home_url() ) ); ?></span>
 					<input type="text" id="bs-login" name="login_slug" class="regular-text" value="<?php echo esc_attr( $slug ); ?>"
 					       placeholder="<?php esc_attr_e( 'leave empty to keep wp-login.php', 'beaver-shield' ); ?>" />
-					<span class="beaver-shield-note"><?php esc_html_e( 'Letters, numbers and hyphens. With this set, wp-login.php returns the theme\'s 404 page, which is deliberate: a redirect or a refusal would confirm the file is there and has been moved.', 'beaver-shield' ); ?></span>
+					<span class="beaver-shield-note"><?php esc_html_e( 'Letters, numbers and hyphens. With this set, wp-login.php returns the theme\'s 404 page, which is deliberate: a redirect or a refusal would confirm the file is there and has been moved. Logged-out visitors to /wp-admin/, /login and /dashboard get a 404 too, instead of being sent here, so a session that has expired means typing this address.', 'beaver-shield' ); ?></span>
 				</td>
 			</tr>
 		</table>
@@ -740,8 +776,13 @@ class Beaver_Shield_Admin {
 				</tbody>
 			</table>
 
+			<?php $check_text = self::check_message( Beaver_Shield_Htaccess::last_check() ); ?>
+			<?php if ( '' !== $check_text ) : ?>
+				<p class="beaver-shield-note"><strong><?php esc_html_e( 'Last check:', 'beaver-shield' ); ?></strong> <?php echo esc_html( $check_text ); ?></p>
+			<?php endif; ?>
+
 			<p class="beaver-shield-note">
-				<?php esc_html_e( 'Everything is written inside a single marked block using the same core function WordPress uses for its own rewrite rules. Nothing outside the markers is touched, and the block is removed when the plugin is deactivated.', 'beaver-shield' ); ?>
+				<?php esc_html_e( 'Everything is written inside a single marked block using the same core function WordPress uses for its own rewrite rules. Nothing outside the markers is touched, and the block is removed when the plugin is deactivated. After every write the site is asked for its home page; if that answers 500, the rules are taken back out by themselves.', 'beaver-shield' ); ?>
 			</p>
 
 			<form method="post" action="<?php echo esc_url( self::url() ); ?>">

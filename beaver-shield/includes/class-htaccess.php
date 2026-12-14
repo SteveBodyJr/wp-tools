@@ -29,6 +29,23 @@ class Beaver_Shield_Htaccess {
 	const MARKER = 'Beaver Shield';
 
 	/**
+	 * Option holding the result of the last check that the site still loads.
+	 *
+	 * @since 1.1.0
+	 */
+	const CHECK_OPTION = 'beaver_shield_server_check';
+
+	/**
+	 * Whether the next root rule set should leave out `Options -Indexes`.
+	 *
+	 * Set while sync() retries without it, and from the stored check result
+	 * once the server has refused it.
+	 *
+	 * @var bool
+	 */
+	private static $skip_options = false;
+
+	/**
 	 * Loads the core helpers this class depends on.
 	 *
 	 * They live in wp-admin and are already present on an admin request, but
@@ -149,16 +166,33 @@ class Beaver_Shield_Htaccess {
 	}
 
 	/**
-	 * Brings both files in line with the current settings.
+	 * Brings both files in line with the current settings, then checks the
+	 * site still loads.
+	 *
+	 * A line Apache will not take in .htaccess is not ignored: every request
+	 * under that folder answers 500. `Options -Indexes` is the usual one, on
+	 * hosts whose AllowOverride leaves out Options, and the `Require` lines can
+	 * do the same where AuthConfig is not allowed. So after writing, the home
+	 * page and an address under uploads are requested. If either now answers
+	 * 500, the root rules are tried once more without `Options -Indexes`, and
+	 * if that does not cure it the file is put back exactly as it was found.
+	 * What happened is stored for the Server tab.
+	 *
+	 * When the check cannot run at all (the site cannot reach itself, or was
+	 * already answering 500), `Options -Indexes` is left out, since it is the
+	 * line most likely to break a site, and the screen says so.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Checks the site still loads and takes broken rules back out.
 	 *
-	 * @return array<string,bool> Which files were written.
+	 * @param bool $retest Forget an earlier refusal of `Options -Indexes` and try it again.
+	 * @return array<string,mixed> Which files were written, and the check result under `check`.
 	 */
-	public static function sync() {
+	public static function sync( $retest = false ) {
 		$written = array(
 			'root'    => false,
 			'uploads' => false,
+			'check'   => array(),
 		);
 
 		if ( ! self::may_write() ) {
@@ -167,7 +201,96 @@ class Beaver_Shield_Htaccess {
 
 		self::load_helpers();
 
-		$root = self::root_file();
+		$root    = self::root_file();
+		$uploads = self::uploads_file();
+		$before  = array(
+			'root'    => self::read( $root ),
+			'uploads' => self::read( $uploads ),
+		);
+
+		$previous           = self::last_check();
+		self::$skip_options = ! $retest && ! empty( $previous['options_refused'] );
+
+		$baseline = self::probe();
+		$checked  = 500 !== $baseline['root'] && 0 !== $baseline['root'] && 500 !== $baseline['uploads'] && 0 !== $baseline['uploads'];
+
+		if ( ! $checked ) {
+			self::$skip_options = true;
+		}
+
+		$written = array_merge( $written, self::write_files( $root, $uploads ) );
+
+		$check = array(
+			'time'            => time(),
+			'status'          => $checked ? 'ok' : 'unverified',
+			'baseline'        => $baseline,
+			'options_refused' => ! $retest && ! empty( $previous['options_refused'] ),
+			'restored'        => array(),
+		);
+
+		if ( $checked ) {
+			$after = self::probe_confirmed();
+
+			if ( 500 === $after['root'] && ! self::$skip_options && Beaver_Shield_Settings::on( 'no_directory_listing' ) ) {
+				// The usual culprit. Try once more without it.
+				self::$skip_options = true;
+				$written            = array_merge( $written, self::write_files( $root, $uploads ) );
+				$after              = self::probe_confirmed();
+
+				if ( 500 !== $after['root'] ) {
+					$check['status']          = 'options_refused';
+					$check['options_refused'] = true;
+				}
+			}
+
+			if ( 500 === $after['root'] ) {
+				self::restore( $root, $before['root'] );
+				$written['root']     = false;
+				$check['restored'][] = 'root';
+			}
+
+			// A broken root file makes everything under it answer 500, uploads
+			// included, so look at uploads again once the root is sound.
+			if ( 500 === $after['uploads'] && $check['restored'] ) {
+				$after = self::probe_confirmed();
+			}
+
+			if ( 500 === $after['uploads'] ) {
+				self::restore( $uploads, $before['uploads'] );
+				$written['uploads']  = false;
+				$check['restored'][] = 'uploads';
+			}
+
+			if ( $check['restored'] ) {
+				$check['status'] = 'restored';
+			}
+
+			$check['after'] = $after;
+		}
+
+		self::$skip_options = false;
+
+		update_option( self::CHECK_OPTION, $check, false );
+
+		$written['check'] = $check;
+
+		return $written;
+	}
+
+	/**
+	 * Writes both files from the current settings, without any checking.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $root    Absolute path of the root .htaccess.
+	 * @param string $uploads Absolute path of the uploads .htaccess, or empty.
+	 * @return array<string,bool> Which files were written.
+	 */
+	private static function write_files( $root, $uploads ) {
+		$written = array(
+			'root'    => false,
+			'uploads' => false,
+		);
 
 		if ( self::writable( $root ) ) {
 			self::back_up( $root );
@@ -186,8 +309,6 @@ class Beaver_Shield_Htaccess {
 			}
 		}
 
-		$uploads = self::uploads_file();
-
 		if ( '' !== $uploads ) {
 			$rules = self::uploads_rules();
 
@@ -201,6 +322,147 @@ class Beaver_Shield_Htaccess {
 		}
 
 		return $written;
+	}
+
+	/**
+	 * Reads a file, or returns null when it does not exist.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $file Absolute path.
+	 * @return string|null
+	 */
+	private static function read( $file ) {
+		if ( '' === $file || ! is_file( $file ) ) {
+			return null;
+		}
+
+		$contents = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local config file.
+
+		return false === $contents ? null : $contents;
+	}
+
+	/**
+	 * Puts a file back exactly as it was before sync() touched it.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string      $file     Absolute path.
+	 * @param string|null $contents Original contents, or null when there was no file.
+	 */
+	private static function restore( $file, $contents ) {
+		if ( '' === $file ) {
+			return;
+		}
+
+		if ( null === $contents ) {
+			if ( file_exists( $file ) ) {
+				wp_delete_file( $file );
+			}
+
+			return;
+		}
+
+		file_put_contents( $file, $contents, LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- restoring a local config file byte for byte.
+	}
+
+	/**
+	 * Asks the site for two addresses and returns their status codes.
+	 *
+	 * The home page goes through the root .htaccess. A made-up file under
+	 * uploads goes through the uploads one too: Apache reads every .htaccess
+	 * on the way to a path even when the file is missing, so a broken rule
+	 * there shows as 500 instead of the normal 404. 0 means no answer.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return array{root:int,uploads:int}
+	 */
+	public static function probe() {
+		$token = wp_generate_password( 10, false, false );
+		$codes = array(
+			'root'    => self::status_of( add_query_arg( 'beaver-shield-check', $token, home_url( '/' ) ) ),
+			'uploads' => 404,
+		);
+
+		$dir = wp_get_upload_dir();
+
+		if ( empty( $dir['error'] ) && ! empty( $dir['baseurl'] ) ) {
+			$codes['uploads'] = self::status_of( trailingslashit( $dir['baseurl'] ) . 'beaver-shield-check-' . $token . '.txt' );
+		}
+
+		/**
+		 * Filters the status codes of the "does the site still load" check.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param array{root:int,uploads:int} $codes Status codes, 0 for no answer.
+		 */
+		return (array) apply_filters( 'beaver_shield_probe', $codes );
+	}
+
+	/**
+	 * Probes, and asks again before believing a 500.
+	 *
+	 * A single 500 can be a busy server rather than a bad rule. Taking rules
+	 * back out on a fluke is safe but annoying, so a 500 is only believed when
+	 * a second request a moment later says the same.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return array{root:int,uploads:int}
+	 */
+	private static function probe_confirmed() {
+		$codes = self::probe();
+
+		if ( 500 === $codes['root'] || 500 === $codes['uploads'] ) {
+			usleep( 300000 );
+
+			$again = self::probe();
+
+			foreach ( array( 'root', 'uploads' ) as $key ) {
+				if ( 500 === $codes[ $key ] && 500 !== $again[ $key ] ) {
+					$codes[ $key ] = $again[ $key ];
+				}
+			}
+		}
+
+		return $codes;
+	}
+
+	/**
+	 * The status code of one loopback request.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $url Address on this site.
+	 * @return int Status code, or 0 when there was no answer.
+	 */
+	private static function status_of( $url ) {
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout'     => 10,
+				'redirection' => 0,
+				'sslverify'   => false,
+				'headers'     => array( 'Cache-Control' => 'no-cache' ),
+			)
+		);
+
+		return is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+	}
+
+	/**
+	 * The result of the last check, as stored by sync().
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return array Empty when no check has run yet.
+	 */
+	public static function last_check() {
+		$check = get_option( self::CHECK_OPTION, array() );
+
+		return is_array( $check ) ? $check : array();
 	}
 
 	/**
@@ -313,7 +575,7 @@ class Beaver_Shield_Htaccess {
 	public static function root_rules() {
 		$lines = array();
 
-		if ( Beaver_Shield_Settings::on( 'no_directory_listing' ) ) {
+		if ( Beaver_Shield_Settings::on( 'no_directory_listing' ) && ! self::$skip_options ) {
 			$lines[] = '# A folder with no index file should not list itself.';
 			$lines[] = 'Options -Indexes';
 			$lines[] = '';
@@ -341,6 +603,15 @@ class Beaver_Shield_Htaccess {
 			$lines[] = '';
 		}
 
+		/**
+		 * Filters the lines written into the root .htaccess block.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param string[] $lines Lines.
+		 */
+		$lines = (array) apply_filters( 'beaver_shield_root_rules', $lines );
+
 		return self::trim_trailing_blank( $lines );
 	}
 
@@ -367,6 +638,15 @@ class Beaver_Shield_Htaccess {
 		if ( Beaver_Shield_Settings::on( 'hotlink_protection' ) ) {
 			$lines = array_merge( $lines, self::hotlink_rules() );
 		}
+
+		/**
+		 * Filters the lines written into the uploads .htaccess block.
+		 *
+		 * @since 1.1.0
+		 *
+		 * @param string[] $lines Lines.
+		 */
+		$lines = (array) apply_filters( 'beaver_shield_uploads_rules', $lines );
 
 		return self::trim_trailing_blank( $lines );
 	}

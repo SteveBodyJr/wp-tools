@@ -3,7 +3,7 @@
  * Plugin Name:       Beaver Shield
  * Plugin URI:        https://digitalbeavertz.com/
  * Description:       Reduces what a site tells the outside world about itself. Strips the WordPress version and generator tags, blocks plugin readme files and user enumeration, adds security headers, and can put a copy deterrent on the front end. Every switch is reversible, nothing is served differently to search engines, and a wp-config flag turns the whole thing off. Find it under Tools → Beaver Shield.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Digital Beaver
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BEAVER_SHIELD_VERSION', '1.0.0' );
+define( 'BEAVER_SHIELD_VERSION', '1.1.0' );
 define( 'BEAVER_SHIELD_FILE', __FILE__ );
 define( 'BEAVER_SHIELD_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BEAVER_SHIELD_URL', plugin_dir_url( __FILE__ ) );

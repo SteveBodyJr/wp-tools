@@ -217,23 +217,88 @@ class Beaver_Shield_Login {
 	}
 
 	/**
-	 * Rewrites redirects aimed at the login page.
+	 * Rewrites redirects aimed at the login page, or refuses to make them.
 	 *
-	 * Everything that sends a logged out visitor to wp-login.php goes through
-	 * here, including the redirect from wp-admin, so the door still opens for
-	 * anyone who is meant to be walking through it.
+	 * A redirect to the login page sent to someone who is not logged in tells
+	 * them the secret address. WordPress sends exactly that to anyone who opens
+	 * /wp-admin/, /admin, /login or /dashboard, or wp-signup.php on a single
+	 * site, so in 1.0.0 the hidden page was one request away. Those visitors
+	 * now get a 404 instead, the same answer wp-login.php gives.
+	 *
+	 * Redirects made by the login page itself (after logging in or out, or a
+	 * password reset) are still rewritten, because whoever is on that page
+	 * already knows the address. So is anything sent to a logged-in user.
+	 *
+	 * The cost: someone whose session has expired is no longer sent to the
+	 * login page from wp-admin. They use the address they were given.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Logged-out visitors get a 404 instead of the secret address.
 	 *
 	 * @param string $location Redirect target.
 	 * @return string Filtered target.
 	 */
 	public static function filter_redirect( $location ) {
-		if ( ! is_string( $location ) || false === strpos( $location, 'wp-login.php' ) ) {
+		if ( ! is_string( $location ) ) {
 			return $location;
 		}
 
-		return self::swap( $location );
+		$raw = false !== strpos( $location, 'wp-login.php' );
+
+		// wp_login_url() goes through site_url(), which filter_url() has
+		// already rewritten, so most redirects arrive here carrying the slug
+		// rather than wp-login.php.
+		if ( ! $raw && ! self::points_at_slug( $location ) ) {
+			return $location;
+		}
+
+		if ( ! self::$serving && ! is_user_logged_in() ) {
+			self::refuse_redirect();
+		}
+
+		return $raw ? self::swap( $location ) : $location;
+	}
+
+	/**
+	 * Whether a URL's path is the hidden login page.
+	 *
+	 * Only the path is compared. A `redirect_to` in the query string can name
+	 * the login page without the URL itself being it.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $url URL.
+	 * @return bool
+	 */
+	private static function points_at_slug( $url ) {
+		return self::relative_path( (string) wp_parse_url( $url, PHP_URL_PATH ) ) === self::$slug;
+	}
+
+	/**
+	 * Answers with a 404 where WordPress was about to send the login address.
+	 *
+	 * On the front end (/login, /dashboard) the theme's own 404 page is used,
+	 * as for wp-login.php. Inside wp-admin the theme cannot be rendered
+	 * properly, so a plain "Page not found" is sent. Either way the response
+	 * says nothing about where the login page went.
+	 *
+	 * @since 1.1.0
+	 */
+	private static function refuse_redirect() {
+		self::$hiding = true;
+
+		if ( ! is_admin() && did_action( 'wp_loaded' ) ) {
+			self::render_404();
+		}
+
+		status_header( 404 );
+		nocache_headers();
+
+		wp_die(
+			esc_html__( 'Page not found.', 'beaver-shield' ),
+			esc_html__( 'Page not found', 'beaver-shield' ),
+			array( 'response' => 404 )
+		);
 	}
 
 	/**
@@ -271,14 +336,7 @@ class Beaver_Shield_Login {
 			return '';
 		}
 
-		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
-		$home = untrailingslashit( (string) wp_parse_url( Beaver_Shield_Settings::home_base(), PHP_URL_PATH ) );
-
-		if ( '' !== $home && 0 === strpos( $path, $home . '/' ) ) {
-			$path = substr( $path, strlen( $home ) );
-		}
-
-		$path = trim( $path, '/' );
+		$path = self::relative_path( (string) wp_parse_url( $uri, PHP_URL_PATH ) );
 
 		/**
 		 * Filters the request path the login slug is matched against.
@@ -293,5 +351,23 @@ class Beaver_Shield_Login {
 		 * @param string $path Request path, relative to the site root.
 		 */
 		return (string) apply_filters( 'beaver_shield_request_path', $path );
+	}
+
+	/**
+	 * A URL path made relative to the site root, with no slashes at either end.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $path Absolute URL path, such as /blog/my-login/.
+	 * @return string Path such as my-login.
+	 */
+	private static function relative_path( $path ) {
+		$home = untrailingslashit( (string) wp_parse_url( Beaver_Shield_Settings::home_base(), PHP_URL_PATH ) );
+
+		if ( '' !== $home && 0 === strpos( $path, $home . '/' ) ) {
+			$path = substr( $path, strlen( $home ) );
+		}
+
+		return trim( $path, '/' );
 	}
 }
