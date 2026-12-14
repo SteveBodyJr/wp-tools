@@ -87,15 +87,15 @@
         "beaver-filemanager": {
             "slug": "beaver-filemanager",
             "name": "Beaver FileManager",
-            "version": "1.1.0",
+            "version": "1.2.0",
             "description": "A full file manager inside wp-admin: browse, search, upload, download, zip, chmod and edit any file on the site with syntax highlighting, PHP syntax checking, automatic backups and a restorable trash.",
             "requires": "5.8",
             "requires_php": "7.4",
             "tested": "7.0",
             "author": "Digital Beaver",
             "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-filemanager",
-            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-filemanager-1.1.0/beaver-filemanager-1.1.0.zip",
-            "sha256": "d3a47cb9a9091f014e18919c7132252e8ccaa4481a65fb30a063514f05e2b476"
+            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-filemanager-1.2.0/beaver-filemanager-1.2.0.zip",
+            "sha256": "28fa056e19bd9d2f18905624510ef35633188c9209c86ed81ea1a92663e63f53"
         },
         "beaver-image-optimizer": {
             "slug": "beaver-image-optimizer",
