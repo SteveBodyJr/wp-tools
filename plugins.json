@@ -140,6 +140,19 @@
             "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-pwa-1.0.0/beaver-pwa-1.0.0.zip",
             "sha256": "35cf1a7975c4625ff61aea0b3690f36091a48aa336b49403658b0699d1dd9082"
         },
+        "beaver-seo": {
+            "slug": "beaver-seo",
+            "name": "Beaver SEO",
+            "version": "1.1.1",
+            "description": "Titles, meta descriptions, Open Graph and Twitter Card tags, canonical URLs, robots control, an XML sitemap, basic structured data and a redirect manager — all generated from what WordPress already k…",
+            "requires": "5.8",
+            "requires_php": "7.4",
+            "tested": "7.0",
+            "author": "Digital Beaver",
+            "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-seo",
+            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-seo-1.1.1/beaver-seo-1.1.1.zip",
+            "sha256": "15be22da224b2a6f30b9cd80d06ef5479584b45f94042ddc5849f23f1646b72a"
+        },
         "beaver-shield": {
             "slug": "beaver-shield",
             "name": "Beaver Shield",
@@ -178,6 +191,19 @@
             "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-sync",
             "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-sync-1.0.0/beaver-sync-1.0.0.zip",
             "sha256": "39c84e1cfe5f04a30f0bf0a2bdb4526bce3d14bf82deaf19c207cc445d84b83a"
+        },
+        "beaver-translate": {
+            "slug": "beaver-translate",
+            "name": "Beaver Translate",
+            "version": "1.5.1",
+            "description": "AI-drafted translations for posts and pages, reviewed by a human before anything goes live — nothing is ever auto-published. Each language gets its own address (example.com/fr/…), with the site's def…",
+            "requires": "5.8",
+            "requires_php": "7.4",
+            "tested": "7.0",
+            "author": "Digital Beaver",
+            "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-translate",
+            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-translate-1.5.1/beaver-translate-1.5.1.zip",
+            "sha256": "eff1615c419514dcc99c2af9debb6b2250c8f5836c30edd5246dcfa27d43315f"
         },
         "beaver-updates": {
             "slug": "beaver-updates",
