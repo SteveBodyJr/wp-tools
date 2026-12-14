@@ -93,7 +93,7 @@ class Beaver_Chameleon_Forms {
 		if ( ! Beaver_Chameleon_Behavior::is_verified() ) {
 			Beaver_Chameleon_Stats::record( 'behavior' );
 
-			return new WP_Error( 'beaver_chameleon_behavior', __( 'Security check failed.', 'beaver-chameleon' ) );
+			return new WP_Error( 'beaver_chameleon_behavior', Beaver_Chameleon_Guard::behavior_message() );
 		}
 
 		return $result;

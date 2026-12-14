@@ -6,7 +6,7 @@ Tags: anti-spam, honeypot, login security, comment spam, bot protection
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,7 +50,7 @@ It can, in one specific case: someone with JavaScript disabled will never fill i
 
 = Does it slow the site down? =
 
-No externally-loaded script or stylesheet is added to the front end. The honeypot is a few bytes of inline CSS; the behavior trap is a few dozen lines of inline JavaScript with four passive, self-removing event listeners. Tailwind is loaded from a CDN only on the plugin's own admin screen, never on the front end.
+No externally-loaded script or stylesheet is added to the front end. The honeypot is a few bytes of inline CSS; the behavior trap is a short inline script whose four unlock listeners remove themselves after the first real interaction. The admin screen uses only its own stylesheet; nothing is loaded from another site. On a page with a guarded form, the script makes one small admin-ajax request when a visitor starts using the form, so a cached page still sends a valid token.
 
 = Will it interfere with a mobile app, Jetpack, or another REST client posting comments? =
 
@@ -66,6 +66,12 @@ Both statistics options and the current daily transient are removed. Define `BEA
 
 == Changelog ==
 
+= 1.2.0 =
+* Fix: forms on cached pages no longer fail after an hour. The token and timestamp printed into the page went stale in a page cache (LiteSpeed, a CDN), so real visitors were blocked. The script now fetches a fresh pair from admin-ajax when a visitor first reaches into a guarded form, and again before a submit once its pair is half as old as `beaver_chameleon_max_seconds`.
+* Fix: a single script-made event could use up an unlock listener (`once: true`), so a real visitor's later movements were never heard on that page.
+* Fix: the admin screen no longer loads Tailwind from cdn.tailwindcss.com, a development-only script that also restyled the rest of wp-admin. Its styles are now written out in admin.css.
+* Change: a visitor turned away by the behavior check is told to reload the page and send again, instead of a bare "Forbidden" / "Security check failed". Filter: `beaver_chameleon_behavior_message`.
+
 = 1.1.0 =
 * New: Guarded Forms screen — every form this install can guard, detected rather than hand-picked, each with its own on/off switch.
 * New: att-core integration (tour-inquiry and contact forms), off by default until switched on per form.
@@ -75,6 +81,9 @@ Both statistics options and the current daily transient are removed. Define `BEA
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Fixes real visitors being blocked on cached pages and removes the Tailwind CDN script from the admin screen. Recommended for every site that uses a page cache.
 
 = 1.1.0 =
 Adds a Guarded Forms screen and an off-by-default att-core integration. No behaviour changes for existing sites until a form is switched on.

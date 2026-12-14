@@ -112,10 +112,42 @@ class Beaver_Chameleon_Guard {
 	private static function block( $reason ) {
 		Beaver_Chameleon_Stats::record( $reason );
 
+		// A missing or expired token is also what a real visitor sees when
+		// the page never finished loading or JavaScript is off, so that one
+		// tells them how to get through. A filled honeypot never happens to
+		// a person, so it stays a flat refusal.
+		$message = 'behavior' === $reason
+			? self::behavior_message()
+			: __( 'Forbidden: this submission was blocked by Chameleon Shield.', 'beaver-chameleon' );
+
 		wp_die(
-			esc_html__( 'Forbidden: this submission was blocked by Chameleon Shield.', 'beaver-chameleon' ),
+			esc_html( $message ),
 			esc_html__( '403 Forbidden', 'beaver-chameleon' ),
-			array( 'response' => 403 )
+			array(
+				'response'  => 403,
+				'back_link' => 'behavior' === $reason,
+			)
+		);
+	}
+
+	/**
+	 * What a visitor is told when the behavior check turns them away.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return string Plain text.
+	 */
+	public static function behavior_message() {
+		/**
+		 * Text shown when a submission arrives without a valid behavior token.
+		 *
+		 * @since 1.2.0
+		 *
+		 * @param string $message Plain text.
+		 */
+		return (string) apply_filters(
+			'beaver_chameleon_behavior_message',
+			__( 'We could not confirm this form was sent by a person. Please reload the page and send it again. If this keeps happening, check that JavaScript is turned on.', 'beaver-chameleon' )
 		);
 	}
 }

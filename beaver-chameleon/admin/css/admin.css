@@ -1,11 +1,162 @@
 /**
  * Beaver Chameleon — admin styles.
  *
- * Tailwind's Play CDN (enqueued alongside this file) handles almost
- * everything on the screen. What's here is the handful of things that are
- * either outside Tailwind's reach or exist to keep wp-admin's own chrome from
- * fighting the dashboard's layout.
+ * Everything the dashboard needs is in this file (since 1.2.0; until then
+ * Tailwind's Play CDN was loaded from cdn.tailwindcss.com). The last block
+ * keeps wp-admin's own chrome from fighting the dashboard's layout.
  */
+
+/*
+ * Base rules Tailwind's reset used to apply to the whole admin page, now kept
+ * to this plugin's panel. :where() gives them no specificity, exactly like
+ * the reset itself, so wp-admin's own .button and input styles still win.
+ */
+:where(.bc-app) *,
+:where(.bc-app) ::before,
+:where(.bc-app) ::after {
+	box-sizing: border-box;
+	border-width: 0;
+	border-style: solid;
+	border-color: #e5e7eb;
+}
+
+:where(.bc-app) * {
+	--tw-ring-inset: ;
+	--tw-ring-offset-width: 0px;
+	--tw-ring-offset-color: #fff;
+	--tw-ring-color: rgb(59 130 246 / 0.5);
+	--tw-ring-offset-shadow: 0 0 #0000;
+	--tw-ring-shadow: 0 0 #0000;
+	--tw-shadow: 0 0 #0000;
+}
+
+:where(.bc-app) :is(h1, h2, h3, h4, h5, h6) {
+	font-size: inherit;
+	font-weight: inherit;
+	margin: 0;
+}
+
+:where(.bc-app) :is(p, figure, blockquote, dl, dd, ol, ul) {
+	margin: 0;
+}
+
+:where(.bc-app) :is(ol, ul) {
+	list-style: none;
+	padding: 0;
+}
+
+:where(.bc-app) a {
+	color: inherit;
+}
+
+:where(.bc-app) table {
+	text-indent: 0;
+	border-color: inherit;
+	border-collapse: collapse;
+}
+
+:where(.bc-app) :is(img, svg) {
+	display: block;
+	vertical-align: middle;
+	max-width: 100%;
+	height: auto;
+}
+
+/*
+ * Utility classes used by the screen, with Tailwind CSS 3's values. Written
+ * out here instead of loading Tailwind's Play CDN, which put a third-party
+ * script on an admin page, broke the screen offline and printed a "not for
+ * production" warning. Add a rule here when the markup gains a class.
+ */
+.flex{display:flex}
+.inline-flex{display:inline-flex}
+.grid{display:grid}
+.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}
+.items-center{align-items:center}
+.items-start{align-items:flex-start}
+.justify-between{justify-content:space-between}
+.overflow-hidden{overflow:hidden}
+.overflow-x-auto{overflow-x:auto}
+.whitespace-nowrap{white-space:nowrap}
+.cursor-pointer{cursor:pointer}
+.opacity-80{opacity:.8}
+.underline{text-decoration-line:underline}
+.uppercase{text-transform:uppercase}
+.text-left{text-align:left}
+.text-center{text-align:center}
+.tracking-wide{letter-spacing:.025em}
+.leading-none{line-height:1}
+.font-medium{font-weight:500}
+.font-semibold{font-weight:600}
+.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace}
+.max-w-5xl{max-width:64rem}
+.mx-auto{margin-left:auto;margin-right:auto}
+.m-0{margin:0px}
+.mb-0{margin-bottom:0px}
+.h-1\.5{height:0.375rem}
+.h-auto{height:auto}
+.h-full{height:100%}
+.w-24{width:6rem}
+.w-full{width:100%}
+.rounded{border-radius:0.25rem}
+.rounded-lg{border-radius:0.5rem}
+.rounded-2xl{border-radius:1rem}
+.rounded-full{border-radius:9999px}
+.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}
+.border{border-width:1px}
+.border-t{border-top-width:1px}
+.border-b{border-bottom-width:1px}
+.text-xs{font-size:0.75rem;line-height:1rem}
+.text-sm{font-size:0.875rem;line-height:1.25rem}
+.text-base{font-size:1rem;line-height:1.5rem}
+.text-2xl{font-size:1.5rem;line-height:2rem}
+.text-3xl{font-size:1.875rem;line-height:2.25rem}
+.ring-1{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width,0px) var(--tw-ring-offset-color,#fff);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width,0px)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}
+.ring-inset{--tw-ring-inset:inset}
+.gap-3{gap:0.75rem}
+.gap-4{gap:1rem}
+.gap-5{gap:1.25rem}
+.mt-1{margin-top:0.25rem}
+.mt-2{margin-top:0.5rem}
+.mt-3{margin-top:0.75rem}
+.p-5{padding:1.25rem}
+.p-6{padding:1.5rem}
+.pt-2{padding-top:0.5rem}
+.px-2{padding-left:0.5rem;padding-right:0.5rem}
+.px-3{padding-left:0.75rem;padding-right:0.75rem}
+.px-5{padding-left:1.25rem;padding-right:1.25rem}
+.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}
+.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}
+.py-2{padding-top:0.5rem;padding-bottom:0.5rem}
+.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}
+.py-3{padding-top:0.75rem;padding-bottom:0.75rem}
+.py-4{padding-top:1rem;padding-bottom:1rem}
+.py-8{padding-top:2rem;padding-bottom:2rem}
+.space-y-8>:not([hidden])~:not([hidden]){margin-top:2rem;margin-bottom:0px}
+.divide-y>:not([hidden])~:not([hidden]){border-top-width:1px;border-bottom-width:0px}
+.divide-slate-100>:not([hidden])~:not([hidden]){border-color:#f1f5f9}
+.bg-white{background-color:#fff}
+.bg-slate-50{background-color:#f8fafc}
+.bg-slate-100{background-color:#f1f5f9}
+.bg-amber-50{background-color:#fffbeb}
+.bg-amber-400{background-color:#fbbf24}
+.bg-rose-50{background-color:#fff1f2}
+.bg-rose-400{background-color:#fb7185}
+.border-slate-200{border-color:#e2e8f0}
+.border-slate-300{border-color:#cbd5e1}
+.text-slate-400{color:#94a3b8}
+.text-slate-500{color:#64748b}
+.text-slate-600{color:#475569}
+.text-slate-700{color:#334155}
+.text-slate-900{color:#0f172a}
+.text-amber-700{color:#b45309}
+.text-rose-700{color:#be123c}
+.ring-amber-200{--tw-ring-color:#fde68a}
+.ring-rose-200{--tw-ring-color:#fecdd3}
+.hover\:bg-slate-50:hover{background-color:#f8fafc}
+.focus\:ring-slate-500:focus{--tw-ring-color:#64748b}
+@media (min-width:640px){.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sm\:p-10{padding:2.5rem}}
+
 
 /* wp-admin's default heading margins otherwise poke through the card
  * spacing Tailwind sets on h2/h3 inside the dashboard. */

@@ -36,6 +36,14 @@ defined( 'ABSPATH' ) || exit;
  * can be trusted without WordPress having to remember anything about the
  * page it came from.
  *
+ * Both values are printed into the page, so a page cache (LiteSpeed, a CDN)
+ * would otherwise keep serving them long after they expired: the timestamp
+ * after `beaver_chameleon_max_seconds`, the nonce after a day at most. Since
+ * 1.2.0 the script therefore asks admin-ajax for a fresh pair the first time
+ * a visitor reaches into a guarded form, and again just before a submit if
+ * the pair it holds has grown old. It only ever does that after a trusted
+ * interaction, so a bot that never produces one still never gets a token.
+ *
  * @since 1.0.0
  */
 class Beaver_Chameleon_Behavior {
@@ -56,6 +64,13 @@ class Beaver_Chameleon_Behavior {
 	const TS_FIELD_NAME = 'beaver_chameleon_ts';
 
 	/**
+	 * admin-ajax action that hands the script a fresh token and timestamp.
+	 *
+	 * @since 1.2.0
+	 */
+	const AJAX_ACTION = 'beaver_chameleon_token';
+
+	/**
 	 * Registers hooks.
 	 *
 	 * @since 1.0.0
@@ -65,6 +80,8 @@ class Beaver_Chameleon_Behavior {
 		add_action( 'login_form', array( __CLASS__, 'inject_login_field' ) );
 		add_action( 'wp_footer', array( __CLASS__, 'render_script' ) );
 		add_action( 'login_footer', array( __CLASS__, 'render_script' ) );
+		add_action( 'wp_ajax_' . self::AJAX_ACTION, array( __CLASS__, 'ajax_token' ) );
+		add_action( 'wp_ajax_nopriv_' . self::AJAX_ACTION, array( __CLASS__, 'ajax_token' ) );
 	}
 
 	/**
@@ -104,40 +121,212 @@ class Beaver_Chameleon_Behavior {
 	/**
 	 * Prints the unlock script.
 	 *
-	 * Deliberately small: one nonce, one function, four `{ once: true }`
-	 * listeners that unregister themselves the moment they fire, and nothing
-	 * else. It targets every matching field on the page by class rather than
-	 * assuming a single form, so a theme that shows the comment form more than
-	 * once is still covered by one script block.
+	 * Three jobs, in this order:
+	 *
+	 * 1. Unlock. The first trusted `mousemove`, `touchstart`, `keydown` or
+	 *    `pointerdown` copies the token printed here into every token field.
+	 *    The listeners are removed by hand once that happens, never with
+	 *    `{ once: true }`: a `once` listener is spent by the first event of
+	 *    its type, including an untrusted one a script dispatched, which
+	 *    would leave a real visitor's later movements unheard.
+	 * 2. Refresh. The first time an unlocked visitor focuses or presses
+	 *    anything inside a guarded form, the script fetches a fresh token and
+	 *    timestamp from admin-ajax, so a page served from a cache still sends
+	 *    values that are valid now. Pages without a guarded form never call
+	 *    the server.
+	 * 3. Resend. A submit is held back, refreshed and sent again if the
+	 *    script has no fresh pair yet or the one it has is older than half of
+	 *    `beaver_chameleon_max_seconds`. The listener sits on `window` in the
+	 *    capture phase, so it runs before att-core's validator and any
+	 *    reCAPTCHA handler, which then see the resent submit as usual.
+	 *
+	 * A form submitted without any trusted interaction is never held: it goes
+	 * to the server as it is, empty token and all, and is blocked there.
 	 *
 	 * @since 1.0.0
 	 */
 	public static function render_script() {
-		$token = wp_create_nonce( self::NONCE_ACTION );
+		$token    = wp_create_nonce( self::NONCE_ACTION );
+		$stale_ms = max( 60, (int) floor( self::max_seconds() / 2 ) ) * 1000;
 		?>
 		<script>
 		( function () {
 			"use strict";
-			var t = <?php echo wp_json_encode( $token ); ?>;
+			var token = <?php echo wp_json_encode( $token ); ?>;
+			var ajax = <?php echo wp_json_encode( admin_url( 'admin-ajax.php', 'relative' ) ); ?>;
+			var action = <?php echo wp_json_encode( self::AJAX_ACTION ); ?>;
+			var stale = <?php echo (int) $stale_ms; ?>;
+			var events = [ 'mousemove', 'touchstart', 'keydown', 'pointerdown' ];
+			var unlocked = false, freshAt = 0, waiting = null;
+
+			function each( cls, fn ) {
+				var list = document.getElementsByClassName( cls );
+				for ( var i = 0; i < list.length; i++ ) {
+					fn( list[ i ] );
+				}
+			}
+			function fill( t, ts ) {
+				each( 'beaver-chameleon-token', function ( f ) { f.value = t; } );
+				if ( ts ) {
+					each( 'beaver-chameleon-ts', function ( f ) { f.value = ts; } );
+				}
+			}
+			function guarded( el ) {
+				var form = el && el.closest ? el.closest( 'form' ) : null;
+				return form && form.getElementsByClassName( 'beaver-chameleon-token' ).length ? form : null;
+			}
+			function refresh( done ) {
+				if ( waiting ) {
+					waiting.push( done );
+					return;
+				}
+				waiting = [ done ];
+				var prev = '';
+				each( 'beaver-chameleon-ts', function ( f ) { prev = prev || f.value; } );
+				function finish() {
+					var list = waiting;
+					waiting = null;
+					list.forEach( function ( cb ) { if ( cb ) { cb(); } } );
+				}
+				try {
+					var x = new XMLHttpRequest();
+					x.open( 'GET', ajax + ( ajax.indexOf( '?' ) < 0 ? '?' : '&' ) + 'action=' + action + '&prev=' + encodeURIComponent( prev ) + '&_=' + Date.now(), true );
+					x.timeout = 8000;
+					x.onload = function () {
+						try {
+							var r = JSON.parse( x.responseText );
+							if ( r && r.success && r.data && r.data.token ) {
+								token = r.data.token;
+								fill( token, r.data.ts );
+								freshAt = Date.now();
+							}
+						} catch ( e ) {}
+						finish();
+					};
+					x.onerror = x.ontimeout = x.onabort = finish;
+					x.send();
+				} catch ( e ) {
+					finish();
+				}
+			}
 			function unlock( event ) {
 				// A script that dispatches its own event to fake this trap
 				// produces an event object indistinguishable from a real one
 				// except for this one flag, which only a genuine user action
 				// sets. Ignore anything that isn't trusted and keep waiting.
+				if ( unlocked || ( event && false === event.isTrusted ) ) {
+					return;
+				}
+				unlocked = true;
+				events.forEach( function ( evt ) { window.removeEventListener( evt, unlock, { passive: true } ); } );
+				fill( token );
+			}
+			function prime( event ) {
 				if ( event && false === event.isTrusted ) {
 					return;
 				}
-				var fields = document.getElementsByClassName( 'beaver-chameleon-token' );
-				for ( var i = 0; i < fields.length; i++ ) {
-					fields[ i ].value = t;
+				if ( 'pointerdown' === event.type ) {
+					unlock( event );
+				}
+				if ( unlocked && ! freshAt && ! waiting && guarded( event.target ) ) {
+					refresh();
 				}
 			}
-			[ 'mousemove', 'touchstart', 'keydown', 'pointerdown' ].forEach( function ( evt ) {
-				window.addEventListener( evt, unlock, { passive: true, once: true } );
-			} );
+			function resend( form, submitter ) {
+				form.setAttribute( 'data-beaver-chameleon-resend', '1' );
+				if ( 'function' === typeof form.requestSubmit ) {
+					try {
+						form.requestSubmit( submitter || undefined );
+					} catch ( e ) {
+						form.requestSubmit();
+					}
+				} else if ( submitter && submitter.click ) {
+					submitter.click();
+				} else {
+					form.removeAttribute( 'data-beaver-chameleon-resend' );
+					form.submit();
+				}
+			}
+			events.forEach( function ( evt ) { window.addEventListener( evt, unlock, { passive: true } ); } );
+			window.addEventListener( 'focusin', prime, true );
+			window.addEventListener( 'pointerdown', prime, true );
+			window.addEventListener( 'submit', function ( event ) {
+				var form = event.target;
+				if ( ! unlocked || ! form || 'FORM' !== form.tagName || ! guarded( form ) ) {
+					return;
+				}
+				if ( form.getAttribute( 'data-beaver-chameleon-resend' ) ) {
+					form.removeAttribute( 'data-beaver-chameleon-resend' );
+					return;
+				}
+				if ( freshAt && Date.now() - freshAt < stale ) {
+					return;
+				}
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				var submitter = event.submitter || form.querySelector( '[type=submit]' );
+				refresh( function () { resend( form, submitter ); } );
+			}, true );
 		} )();
 		</script>
 		<?php
+	}
+
+	/**
+	 * admin-ajax handler: a fresh token and timestamp for a page whose
+	 * printed ones may have come out of a cache.
+	 *
+	 * The response is never cached, by WordPress's own headers or by
+	 * LiteSpeed's. It gives a bot nothing it couldn't already read out of the
+	 * page source; what stops a bot is still the trusted interaction the
+	 * script waits for before it asks.
+	 *
+	 * @since 1.2.0
+	 */
+	public static function ajax_token() {
+		nocache_headers();
+		if ( ! headers_sent() ) {
+			header( 'X-LiteSpeed-Cache-Control: no-cache' );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only; the value is HMAC-checked in carry_timestamp().
+		$prev = isset( $_GET['prev'] ) ? sanitize_text_field( wp_unslash( $_GET['prev'] ) ) : '';
+
+		wp_send_json_success(
+			array(
+				'token' => wp_create_nonce( self::NONCE_ACTION ),
+				'ts'    => self::carry_timestamp( $prev ),
+			)
+		);
+	}
+
+	/**
+	 * A new signed timestamp that keeps what the old one proved.
+	 *
+	 * The old timestamp says when the page was first rendered. If that was at
+	 * least `beaver_chameleon_min_seconds` ago, the visitor has already shown
+	 * they are not script-fast, so the new stamp is dated exactly that far
+	 * back and a submit right after the refresh still passes. If it was more
+	 * recent, the original time is kept so the wait still counts from the
+	 * real render. Anything missing or not signed by this site starts the
+	 * clock now.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $prev Signed `timestamp.signature` the page carried.
+	 * @return string New signed `timestamp.signature`.
+	 */
+	public static function carry_timestamp( $prev ) {
+		$now         = time();
+		$rendered_at = self::signed_time( $prev );
+		$issued      = $now;
+
+		if ( false !== $rendered_at && $rendered_at <= $now ) {
+			$min    = self::min_seconds();
+			$issued = ( $now - $rendered_at >= $min ) ? $now - $min : $rendered_at;
+		}
+
+		return self::stamp( $issued );
 	}
 
 	/**
@@ -172,7 +361,27 @@ class Beaver_Chameleon_Behavior {
 	 * @return bool
 	 */
 	private static function verify_timestamp( $signed_ts ) {
-		$parts = explode( '.', $signed_ts, 2 );
+		$rendered_at = self::signed_time( $signed_ts );
+
+		if ( false === $rendered_at ) {
+			return false;
+		}
+
+		$elapsed = time() - $rendered_at;
+
+		return $elapsed >= self::min_seconds() && $elapsed <= self::max_seconds();
+	}
+
+	/**
+	 * The time inside a `timestamp.signature` value, if this site signed it.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param string $signed_ts Raw `timestamp.signature` value.
+	 * @return int|false Unix time, or false when malformed or forged.
+	 */
+	private static function signed_time( $signed_ts ) {
+		$parts = explode( '.', (string) $signed_ts, 2 );
 
 		if ( 2 !== count( $parts ) || ! ctype_digit( $parts[0] ) ) {
 			return false;
@@ -184,8 +393,18 @@ class Beaver_Chameleon_Behavior {
 			return false;
 		}
 
-		$elapsed = time() - (int) $rendered_at;
+		return (int) $rendered_at;
+	}
 
+	/**
+	 * Fastest a genuine submission is expected to arrive after the page
+	 * rendered, in seconds.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return int
+	 */
+	private static function min_seconds() {
 		/**
 		 * Fastest a genuine submission is expected to arrive after the page
 		 * rendered, in seconds. Anything faster is treated as a script.
@@ -194,23 +413,44 @@ class Beaver_Chameleon_Behavior {
 		 *
 		 * @param int $min_seconds Default 1.
 		 */
-		$min_seconds = (int) apply_filters( 'beaver_chameleon_min_seconds', 1 );
+		return max( 0, (int) apply_filters( 'beaver_chameleon_min_seconds', 1 ) );
+	}
 
+	/**
+	 * Oldest a render timestamp is still accepted, in seconds.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @return int
+	 */
+	private static function max_seconds() {
 		/**
 		 * Oldest a render timestamp is still accepted, in seconds — a stale
 		 * or replayed value past this point is rejected even if correctly
 		 * signed. An hour comfortably covers a slow human filling out a
 		 * comment, while keeping a captured token+timestamp pair's window
 		 * for replay far shorter than the underlying nonce's own ~day-long
-		 * lifetime would otherwise allow.
+		 * lifetime would otherwise allow. The script refreshes the pair
+		 * once it is half this old, so a visitor who leaves a cached page
+		 * open longer is not turned away.
 		 *
 		 * @since 1.0.0
 		 *
 		 * @param int $max_seconds Default one hour.
 		 */
-		$max_seconds = (int) apply_filters( 'beaver_chameleon_max_seconds', HOUR_IN_SECONDS );
+		return max( 1, (int) apply_filters( 'beaver_chameleon_max_seconds', HOUR_IN_SECONDS ) );
+	}
 
-		return $elapsed >= $min_seconds && $elapsed <= $max_seconds;
+	/**
+	 * A signed `timestamp.signature` value.
+	 *
+	 * @since 1.2.0
+	 *
+	 * @param int $time Unix time to sign.
+	 * @return string
+	 */
+	private static function stamp( $time ) {
+		return $time . '.' . self::sign( (string) $time );
 	}
 
 	/**
@@ -233,14 +473,12 @@ class Beaver_Chameleon_Behavior {
 	 * @return string
 	 */
 	private static function markup() {
-		$now = time();
-
 		return sprintf(
 			'<input type="hidden" class="beaver-chameleon-token" name="%s" value="" />' .
-			'<input type="hidden" name="%s" value="%s" />',
+			'<input type="hidden" class="beaver-chameleon-ts" name="%s" value="%s" />',
 			esc_attr( self::FIELD_NAME ),
 			esc_attr( self::TS_FIELD_NAME ),
-			esc_attr( $now . '.' . self::sign( (string) $now ) )
+			esc_attr( self::stamp( time() ) )
 		);
 	}
 }

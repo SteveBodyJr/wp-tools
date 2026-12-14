@@ -11,11 +11,10 @@ defined( 'ABSPATH' ) || exit;
  * The one screen: how many, how many today, which trap, and the last ten.
  *
  * A top-level menu of its own — this is a monitoring screen someone checks on
- * its own schedule, not a setting tucked under something else. Built with
- * Tailwind's Play CDN rather than a hand-rolled stylesheet: it is loaded on
- * this one authenticated wp-admin screen only, never on the front end, so the
- * "not for production" caution in Tailwind's own docs is about a public page
- * shipping the JIT compiler to every visitor — the situation this isn't.
+ * its own schedule, not a setting tucked under something else. The markup
+ * uses Tailwind-style class names, but every one of them is written out in
+ * admin/css/admin.css, scoped to this screen: nothing is loaded from outside
+ * the site.
  *
  * @since 1.0.0
  */
@@ -65,7 +64,7 @@ class Beaver_Chameleon_Admin {
 	}
 
 	/**
-	 * Loads Tailwind and this screen's own tiny assets, on this screen only.
+	 * Loads this screen's own stylesheet and script, on this screen only.
 	 *
 	 * @since 1.0.0
 	 *
@@ -76,13 +75,9 @@ class Beaver_Chameleon_Admin {
 			return;
 		}
 
-		// Tailwind's Play CDN: a JIT compiler that scans the page and injects
-		// exactly the utility CSS the markup below uses. No build step, no
-		// bundled file to keep in sync — the price is a runtime request to
-		// Tailwind's CDN and a console notice that it isn't meant for a public
-		// production page, which this authenticated, on-demand screen isn't.
-		wp_enqueue_script( 'beaver-chameleon-tailwind', 'https://cdn.tailwindcss.com', array(), null, false );
-
+		// Every class the markup below uses is written out in admin.css. Until
+		// 1.2.0 this loaded Tailwind's Play CDN, a third-party script on an
+		// admin page that also broke the screen offline.
 		wp_enqueue_style( 'beaver-chameleon-admin', BEAVER_CHAMELEON_URL . 'admin/css/admin.css', array(), BEAVER_CHAMELEON_VERSION );
 		wp_enqueue_script( 'beaver-chameleon-admin', BEAVER_CHAMELEON_URL . 'admin/js/admin.js', array(), BEAVER_CHAMELEON_VERSION, true );
 

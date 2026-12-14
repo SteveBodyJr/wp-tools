@@ -46,6 +46,23 @@ how long a captured token+timestamp pair stays replayable.
 `beaver_chameleon_min_seconds` (default `1`) and
 `beaver_chameleon_max_seconds` (default one hour) filter that window.
 
+**Cached pages.** The token and timestamp are printed into the page, so a
+page cache would keep serving them after they expire. Since 1.2.0 the script
+asks admin-ajax (`action=beaver_chameleon_token`, never cached) for a fresh
+pair the first time an unlocked visitor focuses or presses anything inside a
+guarded form, and holds a submit back to refresh first if it has no fresh
+pair yet or its pair is half as old as `beaver_chameleon_max_seconds`. The
+held submit is sent again with `requestSubmit()`, so att-core's validator
+and any reCAPTCHA handler still run on it. The refresh carries the page's
+original timestamp along: if the page was rendered at least
+`beaver_chameleon_min_seconds` ago, the new stamp is dated that far back;
+if not, the original time is kept. Pages without a guarded form never call
+the server, and nothing is fetched before a trusted interaction.
+
+A visitor turned away by the behavior check is told to reload the page and
+send the form again (`beaver_chameleon_behavior_message` filters the text).
+A filled honeypot stays a flat 403.
+
 Either trap tripping is enough on its own: a filled honeypot, a missing or
 too-fast token, both end the request immediately with a 403, before WordPress
 inserts the comment or attempts the login.
