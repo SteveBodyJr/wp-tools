@@ -76,6 +76,32 @@ either plugin: activate both and the tags appear. A page with only one
 published language prints none — hreflang relating a page to itself is
 noise, not signal.
 
+## Sites on the African Travel Tour theme
+
+The ATT theme has its own SEO block (`att_theme_print_seo_meta()`): meta
+description, canonical, Open Graph, Twitter and a JSON-LD graph with the
+business details. It steps aside for Yoast, Rank Math, SEOPress, AIOSEO and
+The SEO Framework, but not for Beaver SEO, so until 1.1.1 every page carried
+two of most tags.
+
+`Beaver_SEO_Settings::theme_owns_head()` decides who writes them, from the
+`theme_head` setting:
+
+* `auto` (default): when `att_theme_builtin_seo_enabled()` is true, the
+  description (`Beaver_SEO_Meta::output_description()`), social tags
+  (`Beaver_SEO_Social::output()`) and JSON-LD (`Beaver_SEO_Schema::output()`)
+  are skipped. Hand-written values are passed into the theme through
+  `att_theme_seo_description`, `att_theme_seo_canonical_url` and
+  `att_theme_seo_image`. If the theme's SEO is switched off in its own
+  settings, Beaver SEO writes everything.
+* `beaver`: `att_theme_builtin_seo_enabled` is filtered to false and Beaver
+  SEO writes everything. On its own it writes less than the theme: no
+  description where none was typed (home page, archives) and no canonical on
+  archives, since core only prints one on singular pages.
+
+Titles, robots, hreflang, redirects and the sitemap are Beaver SEO's in both
+modes. Test: `php tests/test-theme-head.php /path/to/wp http://site/base`.
+
 ## WP-CLI
 
 ```sh

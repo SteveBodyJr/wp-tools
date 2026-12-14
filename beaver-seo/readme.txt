@@ -6,7 +6,7 @@ Tags: seo, sitemap, open graph, structured data, redirects
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,10 @@ They are ignored. A real `robots.txt` file in the site root is always served dir
 No. Deactivating only removes the sitemap's rewrite rules and its cache. Redirects, settings and every post's SEO fields are untouched, and reactivating restores the sitemap immediately.
 
 == Changelog ==
+
+= 1.1.1 =
+* Fixed duplicate head tags on sites using the African Travel Tour theme. The theme writes its own meta description, Open Graph and Twitter tags and JSON-LD, and stepped aside for Yoast or Rank Math but not for this plugin, so pages carried two of each. New setting "This theme's own SEO": by default the theme writes those tags and Beaver SEO does not, and a description, image or canonical URL typed into Beaver SEO (or the home page description) is passed to the theme through its own filters. The other choice switches the theme's block off and lets Beaver SEO write them. Titles, robots, hreflang, redirects and the sitemap stay with Beaver SEO either way.
+* New filter `beaver_seo_theme_owns_head`.
 
 = 1.1.0 =
 * Added `hreflang` tags, when beaver-translate is also active: every singular post prints `<link rel="alternate" hreflang="…">` for each of its published language versions, plus `x-default` pointing at the site's own default-language URL. Reads beaver-translate's own link table directly — nothing to configure on either plugin, and nothing prints at all when beaver-translate isn't active.

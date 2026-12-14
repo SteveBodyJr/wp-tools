@@ -82,7 +82,66 @@ class Beaver_SEO_Settings {
 			'robots_txt_managed' => 0,
 			'robots_txt_content' => "User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php",
 			'competitor_dismissed' => 0,
+			'theme_head'         => 'auto',
 		);
+	}
+
+	/**
+	 * Whether the theme is writing the description, social and JSON-LD tags.
+	 *
+	 * The African Travel Tour theme has its own SEO block, which steps aside
+	 * for Yoast, Rank Math and the like but did not know about this plugin,
+	 * so a page carried two meta descriptions, two og:title tags and two
+	 * JSON-LD graphs. In "auto" (the default) this plugin leaves those three
+	 * to the theme whenever the theme's block is on: the theme's version is
+	 * the richer one there (business details, tour pages as products). The
+	 * "beaver" choice switches the theme's block off instead, through its own
+	 * `att_theme_builtin_seo_enabled` filter, and this plugin writes them.
+	 *
+	 * In "auto", a description, image or canonical URL typed into this
+	 * plugin's fields is passed to the theme through its own filters
+	 * (init_theme_bridge()), so those fields keep working. Titles, robots,
+	 * hreflang, redirects and the sitemap are this plugin's in either case;
+	 * the theme does not duplicate them.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @return bool True when the theme owns those tags.
+	 */
+	public static function theme_owns_head() {
+		if ( 'beaver' === self::get( 'theme_head', 'auto' ) ) {
+			return false;
+		}
+
+		$owns = function_exists( 'att_theme_builtin_seo_enabled' ) && att_theme_builtin_seo_enabled();
+
+		/**
+		 * Filters whether the theme writes the description, social and JSON-LD tags.
+		 *
+		 * @since 1.1.1
+		 *
+		 * @param bool $owns True when the theme's own SEO block is on.
+		 */
+		return (bool) apply_filters( 'beaver_seo_theme_owns_head', $owns );
+	}
+
+	/**
+	 * Hands the head tags to this plugin when the setting asks for it.
+	 *
+	 * @since 1.1.1
+	 */
+	public static function init_theme_bridge() {
+		if ( 'beaver' === self::get( 'theme_head', 'auto' ) ) {
+			add_filter( 'att_theme_builtin_seo_enabled', '__return_false', 20 );
+
+			return;
+		}
+
+		// The theme writes the tags: hand it whatever was typed into this
+		// plugin's fields, so they keep working without a second set of tags.
+		add_filter( 'att_theme_seo_description', array( 'Beaver_SEO_Meta', 'theme_description' ), 20 );
+		add_filter( 'att_theme_seo_canonical_url', array( 'Beaver_SEO_Meta', 'theme_canonical' ), 20 );
+		add_filter( 'att_theme_seo_image', array( 'Beaver_SEO_Meta', 'theme_image' ), 20 );
 	}
 
 	/**
@@ -174,6 +233,8 @@ class Beaver_SEO_Settings {
 		$clean['robots_txt_content'] = isset( $input['robots_txt_content'] )
 			? sanitize_textarea_field( wp_unslash( $input['robots_txt_content'] ) )
 			: $defaults['robots_txt_content'];
+
+		$clean['theme_head'] = in_array( $input['theme_head'] ?? '', array( 'auto', 'beaver' ), true ) ? $input['theme_head'] : $defaults['theme_head'];
 
 		// Not exposed on the settings form; carried through so dismissing the
 		// competitor notice does not get undone by an unrelated settings save.

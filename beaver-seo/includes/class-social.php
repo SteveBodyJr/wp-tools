@@ -33,7 +33,7 @@ class Beaver_SEO_Social {
 	 * @since 1.0.0
 	 */
 	public static function output() {
-		if ( is_admin() || is_feed() || is_search() || is_404() ) {
+		if ( is_admin() || is_feed() || is_search() || is_404() || Beaver_SEO_Settings::theme_owns_head() ) {
 			return;
 		}
 

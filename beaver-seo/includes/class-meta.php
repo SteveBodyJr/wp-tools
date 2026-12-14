@@ -263,6 +263,10 @@ class Beaver_SEO_Meta {
 	 * @since 1.0.0
 	 */
 	public static function output_description() {
+		if ( Beaver_SEO_Settings::theme_owns_head() ) {
+			return;
+		}
+
 		$description = self::description();
 
 		if ( '' === $description ) {
@@ -463,6 +467,64 @@ class Beaver_SEO_Meta {
 	 * Shared helpers
 	 * -----------------------------------------------------------------------
 	 */
+
+	/**
+	 * The theme's meta description, replaced by one typed into this plugin.
+	 *
+	 * Only a hand-written value replaces the theme's: a page-level override,
+	 * or the home page description from settings. Otherwise the theme keeps
+	 * its own, which on tour pages is the curated summary.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @param string $description The theme's description.
+	 * @return string
+	 */
+	public static function theme_description( $description ) {
+		$override = self::current_override( self::META_DESCRIPTION );
+
+		if ( '' !== $override ) {
+			return self::truncate( self::replace_tokens( $override, self::context() ) );
+		}
+
+		$home = (string) Beaver_SEO_Settings::get( 'description_home', '' );
+
+		if ( is_front_page() && '' !== trim( $home ) ) {
+			return self::truncate( $home );
+		}
+
+		return $description;
+	}
+
+	/**
+	 * The theme's canonical URL, replaced by a page's own override.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @param string $url The theme's canonical URL.
+	 * @return string
+	 */
+	public static function theme_canonical( $url ) {
+		$post = is_singular() ? get_queried_object() : null;
+
+		return $post instanceof WP_Post ? self::canonical( $url, $post ) : $url;
+	}
+
+	/**
+	 * The theme's social image, replaced by a page's own override.
+	 *
+	 * @since 1.1.1
+	 *
+	 * @param string $image The theme's image URL.
+	 * @return string
+	 */
+	public static function theme_image( $image ) {
+		$post = is_singular() ? get_queried_object() : null;
+		$id   = $post instanceof WP_Post ? (int) get_post_meta( $post->ID, self::META_IMAGE, true ) : 0;
+		$url  = $id > 0 ? wp_get_attachment_image_url( $id, 'full' ) : '';
+
+		return $url ? $url : $image;
+	}
 
 	/**
 	 * Reads a title/description override for whatever the request is about.

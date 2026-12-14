@@ -3,7 +3,7 @@
  * Plugin Name:       Beaver SEO
  * Plugin URI:        https://digitalbeavertz.com/
  * Description:       Titles, meta descriptions, Open Graph and Twitter Card tags, canonical URLs, robots control, an XML sitemap, basic structured data and a redirect manager — all generated from what WordPress already knows, with no external service and no build step.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Digital Beaver
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BEAVER_SEO_VERSION', '1.1.0' );
+define( 'BEAVER_SEO_VERSION', '1.1.1' );
 define( 'BEAVER_SEO_FILE', __FILE__ );
 define( 'BEAVER_SEO_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BEAVER_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -83,6 +83,7 @@ final class Beaver_SEO_Plugin {
 	private function __construct() {
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 
+		add_action( 'plugins_loaded', array( 'Beaver_SEO_Settings', 'init_theme_bridge' ) );
 		add_action( 'plugins_loaded', array( 'Beaver_SEO_Meta', 'init' ) );
 		add_action( 'plugins_loaded', array( 'Beaver_SEO_Social', 'init' ) );
 		add_action( 'plugins_loaded', array( 'Beaver_SEO_Schema', 'init' ) );

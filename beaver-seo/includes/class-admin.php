@@ -449,6 +449,29 @@ class Beaver_SEO_Admin {
 			<form method="post" action="options.php">
 				<?php settings_fields( 'beaver_seo_settings_group' ); ?>
 
+				<?php if ( function_exists( 'att_theme_builtin_seo_enabled' ) ) : ?>
+					<h2 class="title"><?php esc_html_e( 'This theme’s own SEO', 'beaver-seo' ); ?></h2>
+					<p class="description"><?php esc_html_e( 'The African Travel Tour theme writes its own meta description, social tags and structured data (business details, tour pages as products). Only one of the two should write them, or every page carries each tag twice.', 'beaver-seo' ); ?></p>
+					<table class="form-table" role="presentation">
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Description, social tags and structured data', 'beaver-seo' ); ?></th>
+							<td>
+								<fieldset>
+									<label style="display:block;margin-bottom:6px;">
+										<input type="radio" name="<?php echo esc_attr( $option ); ?>[theme_head]" value="auto" <?php checked( $settings['theme_head'], 'auto' ); ?>>
+										<?php esc_html_e( 'The theme writes them (recommended)', 'beaver-seo' ); ?>
+									</label>
+									<label style="display:block;">
+										<input type="radio" name="<?php echo esc_attr( $option ); ?>[theme_head]" value="beaver" <?php checked( $settings['theme_head'], 'beaver' ); ?>>
+										<?php esc_html_e( 'Beaver SEO writes them, and the theme’s block is switched off', 'beaver-seo' ); ?>
+									</label>
+								</fieldset>
+								<p class="description"><?php esc_html_e( 'With the theme writing them, a description, image or canonical URL typed into a page’s Beaver SEO box (or the home page description below) is passed to the theme and used in its tags. Titles, robots, hreflang, redirects and the sitemap stay with Beaver SEO either way. If the theme’s SEO is switched off in its own settings, Beaver SEO writes everything.', 'beaver-seo' ); ?></p>
+							</td>
+						</tr>
+					</table>
+				<?php endif; ?>
+
 				<h2 class="title"><?php esc_html_e( 'Titles', 'beaver-seo' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
