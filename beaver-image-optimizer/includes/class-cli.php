@@ -193,6 +193,86 @@ class Beaver_Image_CLI {
 	}
 
 	/**
+	 * Shrinks WebP uploads that are larger than the maximum size.
+	 *
+	 * Follows the "Keep originals" setting: on, a `-scaled` copy is made and
+	 * the original kept, as WordPress does for big uploads; off, each file is
+	 * replaced in place under the same name.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--limit=<number>]
+	 * : Stop after this many images. Default: no limit.
+	 *
+	 * [--retry]
+	 * : Try again the images an earlier run could not shrink.
+	 *
+	 * [--dry-run]
+	 * : List what would be shrunk without writing anything.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp beaver-io shrink --dry-run
+	 *     wp beaver-io shrink
+	 *
+	 * @since 1.4.0
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Associative arguments.
+	 */
+	public function shrink( $args, $assoc_args ) {
+		unset( $args );
+
+		$dry_run = ! empty( $assoc_args['dry-run'] );
+		$limit   = isset( $assoc_args['limit'] ) ? max( 1, (int) $assoc_args['limit'] ) : -1;
+
+		if ( ! wp_image_editor_supports( array( 'mime_type' => 'image/webp' ) ) ) {
+			WP_CLI::error( 'The image editor on this PHP build cannot write WebP, so nothing can be shrunk.' );
+		}
+
+		if ( ! empty( $assoc_args['retry'] ) && ! $dry_run ) {
+			WP_CLI::log( sprintf( 'Cleared %d earlier failure(s).', Beaver_Image_Shrink::clear_failed() ) );
+		}
+
+		$ids = Beaver_Image_Shrink::find( $limit );
+
+		if ( empty( $ids ) ) {
+			WP_CLI::success( 'No WebP upload is larger than the maximum size.' );
+			return;
+		}
+
+		$shrunk = 0;
+		$failed = 0;
+		$saved  = 0;
+
+		foreach ( $ids as $id ) {
+			$result = Beaver_Image_Shrink::shrink( $id, $dry_run );
+			$line   = sprintf( '#%d %s %s -> %s: %s', $id, $result['file'], $result['from'], $result['to'], $result['message'] );
+
+			if ( 'shrunk' === $result['status'] ) {
+				++$shrunk;
+				if ( ! $dry_run ) {
+					$saved += max( 0, $result['before_bytes'] - $result['after_bytes'] );
+					$line  .= sprintf( ' (%s -> %s)', size_format( $result['before_bytes'], 1 ), size_format( $result['after_bytes'], 1 ) );
+				}
+				WP_CLI::log( $line );
+			} elseif ( 'failed' === $result['status'] ) {
+				++$failed;
+				WP_CLI::warning( $line );
+			} else {
+				WP_CLI::log( $line );
+			}
+		}
+
+		if ( $dry_run ) {
+			WP_CLI::success( sprintf( '%d image(s) would be shrunk.', $shrunk ) );
+			return;
+		}
+
+		WP_CLI::success( sprintf( '%d shrunk, %d failed, %s smaller.', $shrunk, $failed, size_format( $saved, 1 ) ) );
+	}
+
+	/**
 	 * Installs or removes the uploads delivery rules.
 	 *
 	 * ## OPTIONS

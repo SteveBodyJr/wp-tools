@@ -3,7 +3,7 @@
  * Plugin Name:       Beaver Image Optimizer
  * Plugin URI:        https://digitalbeavertz.com/
  * Description:       Converts JPEG and PNG uploads to WebP using only the image libraries bundled with PHP and WordPress. Built for shared hosting: no root access, no CLI tools, no external APIs.
- * Version:           1.3.7
+ * Version:           1.4.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Digital Beaver
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BEAVER_IO_VERSION', '1.3.7' );
+define( 'BEAVER_IO_VERSION', '1.4.0' );
 define( 'BEAVER_IO_FILE', __FILE__ );
 define( 'BEAVER_IO_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BEAVER_IO_URL', plugin_dir_url( __FILE__ ) );
@@ -26,6 +26,7 @@ define( 'BEAVER_IO_BASENAME', plugin_basename( __FILE__ ) );
 
 require_once BEAVER_IO_PATH . 'includes/class-converter.php';
 require_once BEAVER_IO_PATH . 'includes/class-optimizer.php';
+require_once BEAVER_IO_PATH . 'includes/class-shrink.php';
 require_once BEAVER_IO_PATH . 'includes/class-admin.php';
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
@@ -174,6 +175,15 @@ final class Beaver_Image_Optimizer_Plugin {
 				Beaver_Image_Optimizer::META_STATUS,
 				Beaver_Image_Optimizer::META_STATS,
 				Beaver_Image_Optimizer::META_ERROR
+			)
+		);
+
+		// The record of shrunk WebP uploads. The files themselves stay as
+		// they are: in "delete originals" mode the smaller file is the only one.
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->postmeta} WHERE meta_key = %s",
+				Beaver_Image_Shrink::META
 			)
 		);
 	}

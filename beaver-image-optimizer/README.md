@@ -58,15 +58,44 @@ quantum depth is used instead.
 |---|---|
 | **Quality preset** | High (85%), Balanced (75%), Maximum compression (60%). Balanced suits most sites. |
 | **Keep originals** | On by default. Turning it off deletes the source once the WebP is verified on disk — there is no undo. |
-| **Downscale oversized** | Applies to the WebP copy only; the original is untouched. |
+| **Large image limit** | Caps the WebP copy of a JPEG or PNG; the original is untouched. Also the size **Large WebP uploads** shrinks to (below). 0 turns both off. |
 | **Picture element fallback** | Only needed where rewrite rules are not read, such as Nginx. Run the delivery test first. |
 | **CDN-safe mode** | Turn on behind Cloudflare or another CDN that ignores `Vary: Accept`. Stops swapping files at the same address; WebP goes out through `<picture>` in post content only. The delivery test tells you when it is needed. |
 | **Bulk batch size** | Lower it if your host times out. |
+
+## Large WebP uploads
+
+WordPress scales an upload bigger than 2560px down at upload time, keeping
+the original beside a `-scaled` copy, but only when the server's image
+editor can write that format. A WebP photo uploaded where PHP cannot write
+WebP (XAMPP, some hosts) is stored at full camera size and moves to the live
+site that way. The converter skips it: it already is WebP.
+
+**Bulk Optimize → Large WebP uploads** (or `wp beaver-io shrink`) finds
+native WebP attachments larger than the large image limit and brings them
+down to it:
+
+* **Keep originals on:** writes `name-scaled.webp` and records the original
+  as `original_image`, the shape WordPress gives a big upload. Links to the
+  original keep working; Regenerate Thumbnails understands it.
+* **Keep originals off:** replaces the file in place under the same name, so
+  every link to it, including plain URLs a page builder saved, keeps working
+  and the space is freed. The new file is written beside the old one and only
+  swapped in once it reads back as a valid, smaller WebP.
+
+Thumbnail sizes are left alone. A WebP this plugin made from a JPEG or PNG is
+never touched (it was capped when it was made). Each image is marked before
+work starts, so one that stops the server is not tried again in a loop; the
+panel shows failures and can retry them once. On a server that cannot write
+WebP the panel explains that and changes nothing. Filter
+`beaver_io_shrink_candidates` narrows which attachments are considered.
 
 ## WP-CLI
 
 ```sh
 wp beaver-io optimize
+wp beaver-io shrink --dry-run
+wp beaver-io shrink
 wp beaver-io status
 wp beaver-io rules
 ```

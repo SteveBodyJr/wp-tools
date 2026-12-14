@@ -6,7 +6,7 @@ Tags: webp, image optimization, performance, compression, lazy loading
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.3.7
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -87,6 +87,12 @@ No. Deactivation removes only the rewrite rules. Image files and statistics are 
 
 == Changelog ==
 
+= 1.4.0 =
+* New: Large WebP uploads, on the Bulk Optimize screen and as `wp beaver-io shrink`. WordPress scales a big upload down to 2560px only when the server can write that format, so WebP photos uploaded where PHP cannot (a local XAMPP build, some hosts) keep their full camera size, often 6000-9000px and several megabytes, and move to the live site that way. The converter never touched them because they already are WebP. They are now brought down to the plugin's large image limit. With "Keep originals" on, a `-scaled` copy is made and the original kept beside it, exactly as WordPress does for big uploads. With it off, each file is replaced in place under the same name, so links to it keep working and the disk space is freed. Thumbnail sizes are left as they are. On one site the five largest photos went from 36.5 MB to 4.0 MB.
+* A resized file is only used if it reads back as a valid WebP and is smaller than the original. Each image is marked before it is worked on, so one that stops the server is not tried again in a loop; "Try the failed ones again" retries failures once. On a server that cannot write WebP the panel says so and changes nothing.
+* New filter `beaver_io_shrink_candidates` and action `beaver_io_webp_shrunk`.
+* Fixed the Stop buttons on the Bulk Optimize screen showing before anything was running.
+
 = 1.3.7 =
 * Fixed images left "partially optimized" never being finished. An image that ran out of time part way was told to "run the bulk optimizer to finish the remaining sizes", but the bulk optimizer only ever looked for images it had never touched, so it skipped them. Bulk runs, WP-CLI and the pending count now include them. A partial image with a real conversion error still goes to the Retry list instead, so the count can reach zero.
 * Fixed uploads of large photos timing out on 30-second hosts. Conversion's time limit used to start counting when conversion began, ignoring the time WordPress had already spent making thumbnails. It now counts from the start of the request. When too little time is left, the image is converted by a background job a few seconds later and the upload finishes normally. An upload that runs out of time half way finishes in the background too.
@@ -142,6 +148,9 @@ No. Deactivation removes only the rewrite rules. Image files and statistics are 
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+Adds "Large WebP uploads": shrinks oversized WebP photos that WordPress could not scale when they were uploaded. Nothing changes until you press Shrink them on the Bulk Optimize screen.
 
 = 1.3.4 =
 Crash reports now quote the real PHP error instead of guessing at a cause.

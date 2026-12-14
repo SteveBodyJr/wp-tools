@@ -168,6 +168,12 @@
 	word-break: break-word;
 }
 
+/* WordPress's .button rule sets display, which beats the browser's own
+   [hidden] rule: Stop buttons and progress boxes showed before a run. */
+.beaver-io [hidden] {
+	display: none !important;
+}
+
 .beaver-io-actions {
 	display: flex;
 	flex-wrap: wrap;

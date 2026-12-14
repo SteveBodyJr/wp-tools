@@ -58,6 +58,7 @@ class Beaver_Image_Admin {
 		add_action( 'wp_ajax_beaver_io_write_rules', array( __CLASS__, 'ajax_write_rules' ) );
 		add_action( 'wp_ajax_beaver_io_reset_stats', array( __CLASS__, 'ajax_reset_stats' ) );
 		add_action( 'wp_ajax_beaver_io_single', array( __CLASS__, 'ajax_single' ) );
+		add_action( 'wp_ajax_beaver_io_shrink', array( __CLASS__, 'ajax_shrink' ) );
 	}
 
 	/*
@@ -158,6 +159,9 @@ class Beaver_Image_Admin {
 					'saved'      => __( 'saved', 'beaver-image-optimizer' ),
 					'testing'    => __( 'Testing…', 'beaver-image-optimizer' ),
 					'recovering' => __( 'The server stopped on one image. Skipping it and continuing…', 'beaver-image-optimizer' ),
+					'shrinking'  => __( 'Shrinking…', 'beaver-image-optimizer' ),
+					'shrinkLeft' => __( 'left', 'beaver-image-optimizer' ),
+					'shrinkDone' => __( 'Done. Reload the page to see the totals.', 'beaver-image-optimizer' ),
 				),
 			)
 		);
@@ -436,6 +440,48 @@ class Beaver_Image_Admin {
 		Beaver_Image_Optimizer::reset_stats();
 
 		wp_send_json_success( array( 'stats' => self::stats_payload() ) );
+	}
+
+	/**
+	 * Shrinks the next few oversized WebP uploads.
+	 *
+	 * The browser calls this in a loop until nothing is left, the same way
+	 * it drives the bulk optimizer. Each image is marked before it is
+	 * worked on, so one that brings the request down is not tried again.
+	 *
+	 * @since 1.4.0
+	 */
+	public static function ajax_shrink() {
+		self::verify_request();
+
+		$retry = ! empty( $_POST['retry'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in verify_request().
+		$run   = Beaver_Image_Shrink::run_batch( 3, $retry );
+		$items = array();
+
+		if ( ! empty( $run['unsupported'] ) ) {
+			wp_send_json_error( array( 'message' => __( 'This server cannot resize WebP images, so nothing was changed.', 'beaver-image-optimizer' ) ) );
+		}
+
+		foreach ( $run['items'] as $item ) {
+			$saved   = max( 0, (int) $item['after_bytes'] > 0 ? (int) $item['before_bytes'] - (int) $item['after_bytes'] : 0 );
+			$items[] = array(
+				'id'      => (int) $item['id'],
+				'title'   => '' !== $item['file'] ? $item['file'] : '#' . (int) $item['id'],
+				'status'  => 'shrunk' === $item['status'] ? 'optimized' : $item['status'],
+				'saved'   => $saved,
+				'message' => 'shrunk' === $item['status'] && '' !== $item['to']
+					? $item['from'] . ' → ' . $item['to'] . ' · ' . $item['message']
+					: $item['message'],
+			);
+		}
+
+		wp_send_json_success(
+			array(
+				'items'     => $items,
+				'remaining' => (int) $run['remaining'],
+				'locked'    => ! empty( $run['locked'] ),
+			)
+		);
 	}
 
 	/**
@@ -999,6 +1045,8 @@ class Beaver_Image_Admin {
 				<div class="beaver-io-log" id="beaver-io-log" hidden></div>
 			</div>
 
+			<?php self::render_shrink_panel(); ?>
+
 			<div class="beaver-io-panel">
 				<h2><?php esc_html_e( 'Maintenance', 'beaver-image-optimizer' ); ?></h2>
 				<p><?php esc_html_e( 'Resetting statistics only clears the counters shown on the dashboard. No image files are touched.', 'beaver-image-optimizer' ); ?></p>
@@ -1009,6 +1057,97 @@ class Beaver_Image_Admin {
 			</div>
 
 			<?php self::render_credit(); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Renders the "Large WebP uploads" panel on the Bulk Optimize screen.
+	 *
+	 * @since 1.4.0
+	 */
+	private static function render_shrink_panel() {
+		list( $max_w, $max_h ) = Beaver_Image_Shrink::limits();
+
+		if ( $max_w < 1 && $max_h < 1 ) {
+			return;
+		}
+
+		$summary = Beaver_Image_Shrink::summary();
+		$keep    = (bool) Beaver_Image_Optimizer::get_setting( 'keep_originals', 1 );
+		$can_run = Beaver_Image_Shrink::can_run();
+		?>
+		<div class="beaver-io-panel" id="beaver-io-shrink-panel">
+			<h2><?php esc_html_e( 'Large WebP uploads', 'beaver-image-optimizer' ); ?></h2>
+			<p>
+				<?php
+				printf(
+					/* translators: 1: maximum width in pixels, 2: maximum height in pixels. */
+					esc_html__( 'WebP photos uploaded where the server could not resize WebP keep their full camera size. These are brought down to %1$s × %2$s pixels, the limit set under Settings.', 'beaver-image-optimizer' ),
+					esc_html( $max_w > 0 ? number_format_i18n( $max_w ) : '∞' ),
+					esc_html( $max_h > 0 ? number_format_i18n( $max_h ) : '∞' )
+				);
+				?>
+				<?php if ( $keep ) : ?>
+					<?php esc_html_e( 'Originals are kept: a smaller copy is made beside each one, the way WordPress does it for big uploads.', 'beaver-image-optimizer' ); ?>
+				<?php else : ?>
+					<?php esc_html_e( 'Originals are not kept: each file is replaced by its smaller version under the same name, so every link to it keeps working.', 'beaver-image-optimizer' ); ?>
+				<?php endif; ?>
+			</p>
+			<p id="beaver-io-shrink-status">
+				<?php
+				if ( $summary['pending'] > 0 ) {
+					printf(
+						/* translators: 1: number of images, 2: their total size. */
+						esc_html( _n( '%1$s image is larger than that (%2$s).', '%1$s images are larger than that (%2$s in all).', $summary['pending'], 'beaver-image-optimizer' ) ),
+						'<strong>' . esc_html( number_format_i18n( $summary['pending'] ) ) . '</strong>',
+						esc_html( size_format( $summary['pending_bytes'], 1 ) )
+					);
+				} else {
+					esc_html_e( 'No WebP upload is larger than that.', 'beaver-image-optimizer' );
+				}
+
+				if ( $summary['done'] > 0 ) {
+					echo ' ';
+					printf(
+						/* translators: 1: number of images, 2: bytes saved. */
+						esc_html( _n( '%1$s shrunk so far, %2$s smaller.', '%1$s shrunk so far, %2$s smaller.', $summary['done'], 'beaver-image-optimizer' ) ),
+						esc_html( number_format_i18n( $summary['done'] ) ),
+						esc_html( size_format( $summary['saved_bytes'], 1 ) )
+					);
+				}
+				?>
+			</p>
+			<?php if ( ! $can_run && $summary['pending'] > 0 ) : ?>
+				<div class="notice notice-warning inline">
+					<p><?php esc_html_e( 'This server\'s PHP cannot write WebP images, so they cannot be shrunk here. Run this on a server that can, for example the live site.', 'beaver-image-optimizer' ); ?></p>
+				</div>
+			<?php endif; ?>
+			<?php if ( $summary['failed'] > 0 ) : ?>
+				<div class="notice notice-warning inline">
+					<p>
+						<?php
+						printf(
+							/* translators: 1: number of images, 2: the most recent reason. */
+							esc_html( _n( '%1$s image could not be shrunk. Last reason: %2$s', '%1$s images could not be shrunk. Last reason: %2$s', $summary['failed'], 'beaver-image-optimizer' ) ),
+							esc_html( number_format_i18n( $summary['failed'] ) ),
+							esc_html( $summary['last_error'] )
+						);
+						?>
+					</p>
+				</div>
+			<?php endif; ?>
+			<p class="beaver-io-actions">
+				<?php if ( $can_run && $summary['pending'] > 0 ) : ?>
+					<button type="button" class="button button-primary" id="beaver-io-shrink-start"><?php esc_html_e( 'Shrink them', 'beaver-image-optimizer' ); ?></button>
+				<?php endif; ?>
+				<?php if ( $can_run && $summary['failed'] > 0 ) : ?>
+					<button type="button" class="button" id="beaver-io-shrink-retry"><?php esc_html_e( 'Try the failed ones again', 'beaver-image-optimizer' ); ?></button>
+				<?php endif; ?>
+				<button type="button" class="button" id="beaver-io-shrink-stop" hidden><?php esc_html_e( 'Stop', 'beaver-image-optimizer' ); ?></button>
+			</p>
+			<p class="beaver-io-progress__text" id="beaver-io-shrink-progress" hidden></p>
+			<div class="beaver-io-log" id="beaver-io-shrink-log" hidden></div>
 		</div>
 		<?php
 	}
@@ -1113,7 +1252,7 @@ class Beaver_Image_Admin {
 								<?php esc_html_e( 'Height', 'beaver-image-optimizer' ); ?>
 								<input type="number" class="small-text" min="0" max="10000" name="<?php echo esc_attr( $option ); ?>[max_height]" value="<?php echo esc_attr( $settings['max_height'] ); ?>" />
 							</label>
-							<p class="description"><?php esc_html_e( 'Oversized full size images are scaled down in the WebP copy only. Set either value to 0 to disable.', 'beaver-image-optimizer' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Oversized full size images are scaled down in the WebP copy only, and WebP uploads larger than this can be shrunk from Bulk Optimize. Set either value to 0 to disable.', 'beaver-image-optimizer' ); ?></p>
 						</td>
 					</tr>
 				</table>

@@ -1759,7 +1759,7 @@ class Beaver_Image_Optimizer {
 	 *
 	 * @return string|false A token to release the lock with, or false when it is held.
 	 */
-	private static function acquire_batch_lock() {
+	public static function acquire_batch_lock() {
 		$token  = wp_generate_password( 12, false, false );
 		$holder = get_option( self::OPTION_LOCK, false );
 
@@ -1792,7 +1792,7 @@ class Beaver_Image_Optimizer {
 	 *
 	 * @param string $token Token returned by self::acquire_batch_lock().
 	 */
-	private static function release_batch_lock( $token ) {
+	public static function release_batch_lock( $token ) {
 		$holder = get_option( self::OPTION_LOCK, false );
 
 		if ( is_array( $holder ) && isset( $holder['token'] ) && $holder['token'] === $token ) {

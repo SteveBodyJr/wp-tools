@@ -109,14 +109,17 @@
 	/**
 	 * Appends processed items to the on-screen log.
 	 *
-	 * @param {Array} items Log entries returned by the batch endpoint.
+	 * @param {Array}       items Log entries returned by the batch endpoint.
+	 * @param {HTMLElement} box   Optional. Log element, the bulk log by default.
 	 */
-	function appendLog( items ) {
-		if ( ! log || ! items || ! items.length ) {
+	function appendLog( items, box ) {
+		var target = box || log;
+
+		if ( ! target || ! items || ! items.length ) {
 			return;
 		}
 
-		log.hidden = false;
+		target.hidden = false;
 
 		items.forEach( function ( item ) {
 			var row = document.createElement( 'div' );
@@ -135,10 +138,10 @@
 
 			row.appendChild( name );
 			row.appendChild( meta );
-			log.appendChild( row );
+			target.appendChild( row );
 		} );
 
-		log.scrollTop = log.scrollHeight;
+		target.scrollTop = target.scrollHeight;
 	}
 
 	/**
@@ -321,6 +324,98 @@
 		stopButton.addEventListener( 'click', function () {
 			stopRequested = true;
 			stopButton.hidden = true;
+		} );
+	}
+
+	/* --------------------------------------------------------------------
+	 * Large WebP uploads
+	 * ----------------------------------------------------------------- */
+
+	var shrinkStart = document.getElementById( 'beaver-io-shrink-start' );
+	var shrinkRetry = document.getElementById( 'beaver-io-shrink-retry' );
+	var shrinkStop = document.getElementById( 'beaver-io-shrink-stop' );
+	var shrinkText = document.getElementById( 'beaver-io-shrink-progress' );
+	var shrinkLog = document.getElementById( 'beaver-io-shrink-log' );
+	var shrinkStopRequested = false;
+
+	function shrinkRunning( active ) {
+		[ shrinkStart, shrinkRetry ].forEach( function ( button ) {
+			if ( button ) {
+				button.disabled = active;
+			}
+		} );
+
+		if ( shrinkStop ) {
+			shrinkStop.hidden = ! active;
+		}
+	}
+
+	function shrinkLabel( text ) {
+		if ( shrinkText ) {
+			shrinkText.hidden = false;
+			shrinkText.textContent = text;
+		}
+	}
+
+	function shrinkLoop( retry, saved, waits ) {
+		if ( shrinkStopRequested ) {
+			shrinkRunning( false );
+			shrinkLabel( settings.i18n.cancelled );
+			return;
+		}
+
+		request( 'shrink', retry ? { retry: '1' } : {} )
+			.then( function ( data ) {
+				// Another batch (this one or the bulk optimizer) holds the
+				// lock: wait a moment, a few times, before giving up.
+				if ( data.locked ) {
+					if ( waits >= 10 ) {
+						throw new Error( settings.i18n.failed );
+					}
+					window.setTimeout( function () {
+						shrinkLoop( retry, saved, waits + 1 );
+					}, 3000 );
+					return;
+				}
+
+				appendLog( data.items, shrinkLog );
+
+				( data.items || [] ).forEach( function ( item ) {
+					saved += Number( item.saved ) || 0;
+				} );
+
+				// A retry pass only needs the failed ones once.
+				if ( data.remaining > 0 && data.items && data.items.length ) {
+					shrinkLabel( settings.i18n.shrinking + ' ' + data.remaining + ' ' + settings.i18n.shrinkLeft + ' · ' + formatBytes( saved ) + ' ' + settings.i18n.saved );
+					shrinkLoop( false, saved, 0 );
+					return;
+				}
+
+				shrinkRunning( false );
+				shrinkLabel( settings.i18n.shrinkDone + ' ' + formatBytes( saved ) + ' ' + settings.i18n.saved + '.' );
+			} )
+			.catch( function ( error ) {
+				shrinkRunning( false );
+				shrinkLabel( error.message );
+			} );
+	}
+
+	[ shrinkStart, shrinkRetry ].forEach( function ( button ) {
+		if ( ! button ) {
+			return;
+		}
+
+		button.addEventListener( 'click', function () {
+			shrinkStopRequested = false;
+			shrinkRunning( true );
+			shrinkLabel( settings.i18n.shrinking );
+			shrinkLoop( button === shrinkRetry, 0, 0 );
+		} );
+	} );
+
+	if ( shrinkStop ) {
+		shrinkStop.addEventListener( 'click', function () {
+			shrinkStopRequested = true;
 		} );
 	}
 
