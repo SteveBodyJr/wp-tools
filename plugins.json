@@ -18,19 +18,19 @@
         "beaver-ai-chat": {
             "slug": "beaver-ai-chat",
             "name": "Beaver AI Chat",
-            "version": "2.1.0",
+            "version": "2.1.1",
             "description": "A customisable AI chat assistant that answers visitor questions using your own site content, captures leads, and hands off to your team. Works with Claude, ChatGPT, DeepSeek, Gemini or any OpenAI-com…",
             "requires": "5.8",
             "requires_php": "7.4",
             "tested": "6.8",
             "author": "Digital Beaver",
             "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-ai-chat",
-            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-ai-chat-2.1.0/beaver-ai-chat-2.1.0.zip",
+            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-ai-chat-2.1.1/beaver-ai-chat-2.1.1.zip",
             "icons": {
                 "1x": "https://raw.githubusercontent.com/SteveBodyJr/wp-tools/main/beaver-ai-chat/assets/icon-128x128.png",
                 "2x": "https://raw.githubusercontent.com/SteveBodyJr/wp-tools/main/beaver-ai-chat/assets/icon-256x256.png"
             },
-            "sha256": "f083d2df6a79743fdb9a614a88d4985f5d2b27639439dde7b0751e46df788388"
+            "sha256": "d23d2385fb5fd6b2fefe59ab940fbad0caa40dd755cd386176c4c6c1dea94708"
         },
         "beaver-alt-text": {
             "slug": "beaver-alt-text",
