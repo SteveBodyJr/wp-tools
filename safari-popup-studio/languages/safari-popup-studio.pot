@@ -1,0 +1,1950 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the Safari Popup Studio package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Safari Popup Studio 1.1.0\n"
+"Report-Msgid-Bugs-To: https://digitalbeavertz.com/\n"
+"POT-Creation-Date: 2026-11-02 22:08+0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: admin/views/analytics.php:29
+msgid "Last 7 days"
+msgstr ""
+
+#: admin/views/analytics.php:30
+msgid "Last 30 days"
+msgstr ""
+
+#: admin/views/analytics.php:31
+msgid "Last 90 days"
+msgstr ""
+
+#: admin/views/analytics.php:32
+msgid "Last 12 months"
+msgstr ""
+
+#: admin/views/analytics.php:33
+msgid "All time"
+msgstr ""
+
+#: admin/views/analytics.php:49 admin/views/analytics.php:61
+msgid "All popups"
+msgstr ""
+
+#: admin/views/analytics.php:52
+msgid "Popup Analytics"
+msgstr ""
+
+#: admin/views/analytics.php:59
+msgid "Popup"
+msgstr ""
+
+#: admin/views/analytics.php:66
+msgid "Period"
+msgstr ""
+
+#: admin/views/analytics.php:72 admin/views/signups.php:60
+msgid "Filter"
+msgstr ""
+
+#: admin/views/analytics.php:79 admin/views/analytics.php:130
+#: admin/views/analytics.php:137 admin/views/analytics.php:161
+#: admin/views/manager.php:72 admin/views/manager.php:136
+msgid "Views"
+msgstr ""
+
+#: admin/views/analytics.php:80 admin/views/analytics.php:131
+#: admin/views/analytics.php:137 admin/views/analytics.php:162
+#: admin/views/manager.php:73 admin/views/manager.php:137
+msgid "Clicks"
+msgstr ""
+
+#: admin/views/analytics.php:81
+msgid "Click-through rate"
+msgstr ""
+
+#: admin/views/analytics.php:82 admin/views/analytics.php:137
+#: admin/views/analytics.php:164 admin/views/signups.php:37
+#: includes/class-admin.php:58
+msgid "Sign-ups"
+msgstr ""
+
+#: admin/views/analytics.php:83 admin/views/analytics.php:137
+#: admin/views/analytics.php:165
+msgid "Closed"
+msgstr ""
+
+#: admin/views/analytics.php:85
+msgid ""
+"Counts only; no IP addresses or personal details are stored with them. A "
+"view is a popup opening, a click is its button, link or photo, a sign-up is "
+"a new address in its form."
+msgstr ""
+
+#. translators: 1: popup name or "All popups", 2: number of days.
+#: admin/views/analytics.php:91
+#, php-format
+msgid "Views per day: %1$s, last %2$d days"
+msgstr ""
+
+#: admin/views/analytics.php:95
+msgid ""
+"Bar chart of popup views per day. The same figures are in the table below."
+msgstr ""
+
+#: admin/views/analytics.php:132 admin/views/analytics.php:137
+#: admin/views/analytics.php:163
+msgid "CTR"
+msgstr ""
+
+#: admin/views/analytics.php:135
+msgid "Show the figures as a table"
+msgstr ""
+
+#: admin/views/analytics.php:137
+msgid "Day"
+msgstr ""
+
+#: admin/views/analytics.php:155
+msgid "By campaign"
+msgstr ""
+
+#: admin/views/analytics.php:159 admin/views/manager.php:69
+#: admin/views/manager.php:103 admin/views/signups.php:97
+#: admin/views/signups.php:116 includes/class-signups.php:292
+msgid "Campaign"
+msgstr ""
+
+#: admin/views/analytics.php:160
+msgid "Popup ID"
+msgstr ""
+
+#: admin/views/analytics.php:166
+msgid "Closed without clicking"
+msgstr ""
+
+#: admin/views/analytics.php:171 admin/views/manager.php:84
+msgid "No popups yet."
+msgstr ""
+
+#: admin/views/analytics.php:193
+msgid "Clear statistics"
+msgstr ""
+
+#: admin/views/analytics.php:197
+msgid "Which statistics"
+msgstr ""
+
+#: admin/views/analytics.php:199
+msgid "Every popup"
+msgstr ""
+
+#: admin/views/analytics.php:204
+msgid "Delete statistics"
+msgstr ""
+
+#: admin/views/editor.php:21
+msgid "Layout"
+msgstr ""
+
+#: admin/views/editor.php:22
+msgid "Words & links"
+msgstr ""
+
+#: admin/views/editor.php:23 admin/views/manager.php:68
+#: admin/views/settings.php:80
+msgid "Photo"
+msgstr ""
+
+#: admin/views/editor.php:24
+msgid "Design"
+msgstr ""
+
+#: admin/views/editor.php:25
+msgid "Where"
+msgstr ""
+
+#: admin/views/editor.php:26
+msgid "When"
+msgstr ""
+
+#: admin/views/editor.php:27
+msgid "Behaviour"
+msgstr ""
+
+#: admin/views/editor.php:28
+msgid "Who"
+msgstr ""
+
+#. translators: %s: colour name.
+#: admin/views/editor.php:130
+#, php-format
+msgid "%s, hex code"
+msgstr ""
+
+#: admin/views/editor.php:141
+msgid "Edit Popup"
+msgstr ""
+
+#: admin/views/editor.php:141 admin/views/manager.php:43
+msgid "Add New Popup"
+msgstr ""
+
+#: admin/views/editor.php:143
+msgid "Preview on site"
+msgstr ""
+
+#: admin/views/editor.php:149 admin/views/editor.php:150
+msgid "Campaign name"
+msgstr ""
+
+#: admin/views/editor.php:151
+msgid "Live on the website"
+msgstr ""
+
+#: admin/views/editor.php:152
+msgid "Update"
+msgstr ""
+
+#: admin/views/editor.php:152
+msgid "Save Popup"
+msgstr ""
+
+#: admin/views/editor.php:157 includes/class-admin.php:59
+msgid "Popup settings"
+msgstr ""
+
+#: admin/views/editor.php:166
+msgid "Choose a layout"
+msgstr ""
+
+#: admin/views/editor.php:176
+msgid "Switching layout sets a suitable width; you can change it under Design."
+msgstr ""
+
+#: admin/views/editor.php:182
+msgid "Small label above the headline"
+msgstr ""
+
+#: admin/views/editor.php:182
+msgid "Short, e.g. DISCOVER TANZANIA. Shown in capitals."
+msgstr ""
+
+#: admin/views/editor.php:183
+msgid "Headline"
+msgstr ""
+
+#: admin/views/editor.php:183
+msgid "For the Safari Destination layout, this is the destination name."
+msgstr ""
+
+#: admin/views/editor.php:186
+msgid "Description"
+msgstr ""
+
+#: admin/views/editor.php:188
+msgid "One or two sentences. <strong> and <em> are allowed."
+msgstr ""
+
+#: admin/views/editor.php:192
+msgid "Offer"
+msgstr ""
+
+#: admin/views/editor.php:195
+msgid "Offer stamp"
+msgstr ""
+
+#: admin/views/editor.php:195
+#, php-format
+msgid "Very short, e.g. 10% off. Leave empty for no stamp."
+msgstr ""
+
+#: admin/views/editor.php:196
+msgid "Under the stamp"
+msgstr ""
+
+#: admin/views/editor.php:196
+msgid "e.g. Green season"
+msgstr ""
+
+#: admin/views/editor.php:199
+msgid "Expiry line"
+msgstr ""
+
+#: admin/views/editor.php:199
+msgid ""
+"e.g. Book by 31 January. To hide the popup itself after a date, use the "
+"schedule under When."
+msgstr ""
+
+#: admin/views/editor.php:203
+msgid "Quick facts"
+msgstr ""
+
+#: admin/views/editor.php:205
+msgid "Up to three facts, one per line, as Label: value"
+msgstr ""
+
+#: admin/views/editor.php:206
+msgid ""
+"Best time: June to October\n"
+"Known for: The Great Migration\n"
+"Region: Northern circuit"
+msgstr ""
+
+#: admin/views/editor.php:210
+msgid "Main button"
+msgstr ""
+
+#: admin/views/editor.php:213 admin/views/editor.php:237
+#: admin/views/editor.php:316
+msgid "Button text"
+msgstr ""
+
+#: admin/views/editor.php:214
+msgid "Button link"
+msgstr ""
+
+#: admin/views/editor.php:218
+msgid "Open the button link in a new tab"
+msgstr ""
+
+#: admin/views/editor.php:221
+msgid "Secondary link"
+msgstr ""
+
+#: admin/views/editor.php:224
+msgid "Link text"
+msgstr ""
+
+#: admin/views/editor.php:224
+msgid "Optional."
+msgstr ""
+
+#: admin/views/editor.php:225
+msgid "Link address"
+msgstr ""
+
+#: admin/views/editor.php:229
+msgid "Email sign-up form"
+msgstr ""
+
+#: admin/views/editor.php:230
+msgid "Show an email sign-up form instead of the main button"
+msgstr ""
+
+#: admin/views/editor.php:230
+msgid ""
+"Addresses are kept in WordPress under Safari Popup Studio → Sign-ups, where "
+"you can download them as a spreadsheet (CSV)."
+msgstr ""
+
+#: admin/views/editor.php:232
+msgid "Also ask for a first name"
+msgstr ""
+
+#: admin/views/editor.php:235
+msgid "Email field label"
+msgstr ""
+
+#: admin/views/editor.php:235
+msgid "Empty = Email address"
+msgstr ""
+
+#: admin/views/editor.php:236
+msgid "Text inside the field"
+msgstr ""
+
+#: admin/views/editor.php:236
+msgid "Empty = Your email address"
+msgstr ""
+
+#: admin/views/editor.php:237
+msgid "Empty = Sign up"
+msgstr ""
+
+#: admin/views/editor.php:238
+msgid "List name (for your own sorting)"
+msgstr ""
+
+#: admin/views/editor.php:238
+msgid "Optional, e.g. Newsletter. Shown in the download."
+msgstr ""
+
+#: admin/views/editor.php:242
+msgid "Consent tick box wording"
+msgstr ""
+
+#: admin/views/editor.php:242
+msgid ""
+"Visitors must tick it. Empty = Yes, send me news and offers by email. I can "
+"unsubscribe at any time. A link to your privacy policy is added when one is "
+"set under Settings → Privacy."
+msgstr ""
+
+#: admin/views/editor.php:243
+msgid "Thank-you message"
+msgstr ""
+
+#: admin/views/editor.php:243
+msgid "Empty = Thank you. You are on the list."
+msgstr ""
+
+#: admin/views/editor.php:256
+msgid "Choose from Media Library"
+msgstr ""
+
+#: admin/views/editor.php:257
+msgid "Remove library photo"
+msgstr ""
+
+#: admin/views/editor.php:258
+msgid ""
+"Use a landscape photo at least 1600 pixels wide. A Media Library photo "
+"replaces the included photo below."
+msgstr ""
+
+#: admin/views/editor.php:263
+msgid "Or use an included photo"
+msgstr ""
+
+#: admin/views/editor.php:264
+msgid ""
+"Licensed Tanzania photographs from Wikimedia Commons. Most of their licences "
+"ask for the photographer to be credited: switch on \"Show photo credit\" "
+"below, or list the photo on a photo-credits page of your site (Settings here "
+"shows each photo's credit and licence)."
+msgstr ""
+
+#: admin/views/editor.php:280
+msgid "Keep in view when cropped"
+msgstr ""
+
+#: admin/views/editor.php:282
+msgid "Centre"
+msgstr ""
+
+#: admin/views/editor.php:283
+msgid "Top"
+msgstr ""
+
+#: admin/views/editor.php:284
+msgid "Bottom"
+msgstr ""
+
+#: admin/views/editor.php:285 admin/views/editor.php:380
+msgid "Left"
+msgstr ""
+
+#: admin/views/editor.php:286
+msgid "Right"
+msgstr ""
+
+#: admin/views/editor.php:290
+msgid "Alt text (describes the photo)"
+msgstr ""
+
+#: admin/views/editor.php:290
+msgid "Leave empty to use the photo's own alt text."
+msgstr ""
+
+#: admin/views/editor.php:291
+msgid "Photo click link"
+msgstr ""
+
+#: admin/views/editor.php:291
+msgid "Optional. Clicking the photo goes here."
+msgstr ""
+
+#: admin/views/editor.php:292
+msgid "Photo credit"
+msgstr ""
+
+#: admin/views/editor.php:292
+msgid ""
+"Leave empty to use the included photo's licence line or the Media Library "
+"caption."
+msgstr ""
+
+#: admin/views/editor.php:295
+msgid "Show photo credit on the photo"
+msgstr ""
+
+#: admin/views/editor.php:301
+msgid "Colours"
+msgstr ""
+
+#: admin/views/editor.php:302
+msgid "Colour sets"
+msgstr ""
+
+#: admin/views/editor.php:310
+msgid ""
+"A colour set fills in all six colours below; adjust any of them afterwards."
+msgstr ""
+
+#: admin/views/editor.php:313
+msgid "Background"
+msgstr ""
+
+#: admin/views/editor.php:314
+msgid "Text"
+msgstr ""
+
+#: admin/views/editor.php:315 admin/views/editor.php:346
+msgid "Button"
+msgstr ""
+
+#: admin/views/editor.php:317
+msgid "Small label & details"
+msgstr ""
+
+#: admin/views/editor.php:318
+msgid "Page dimming"
+msgstr ""
+
+#: admin/views/editor.php:322
+msgid "Page dimming strength"
+msgstr ""
+
+#: admin/views/editor.php:324
+msgid "Type"
+msgstr ""
+
+#: admin/views/editor.php:328
+msgid "Typography"
+msgstr ""
+
+#: admin/views/editor.php:330
+msgid "Editorial: serif headline, clean text"
+msgstr ""
+
+#: admin/views/editor.php:331
+msgid "Classic: serif throughout"
+msgstr ""
+
+#: admin/views/editor.php:332
+msgid "Modern: sans-serif throughout"
+msgstr ""
+
+#: admin/views/editor.php:333
+msgid "Montserrat: bold headline, spaced capitals"
+msgstr ""
+
+#: admin/views/editor.php:334
+msgid "Use my theme's fonts"
+msgstr ""
+
+#: admin/views/editor.php:337
+msgid ""
+"Editorial, Classic and Modern use fonts already on the visitor's device. "
+"Montserrat comes with the plugin and is downloaded only when chosen (about "
+"38 KB)."
+msgstr ""
+
+#: admin/views/editor.php:341
+msgid "Style"
+msgstr ""
+
+#: admin/views/editor.php:348
+msgid "Layout default"
+msgstr ""
+
+#: admin/views/editor.php:349
+msgid "Solid"
+msgstr ""
+
+#: admin/views/editor.php:350
+msgid "Outline"
+msgstr ""
+
+#: admin/views/editor.php:351
+msgid "Underlined text"
+msgstr ""
+
+#: admin/views/editor.php:357
+msgid "Frame"
+msgstr ""
+
+#: admin/views/editor.php:359 admin/views/editor.php:391
+#: admin/views/editor.php:431
+msgid "None"
+msgstr ""
+
+#: admin/views/editor.php:360
+msgid "Fine line inside the edge"
+msgstr ""
+
+#: admin/views/editor.php:361
+msgid "Wide border, like a photo mount"
+msgstr ""
+
+#: admin/views/editor.php:367
+msgid "Photo tone"
+msgstr ""
+
+#: admin/views/editor.php:369
+msgid "Natural"
+msgstr ""
+
+#: admin/views/editor.php:370
+msgid "Warm, like evening light"
+msgstr ""
+
+#: admin/views/editor.php:371
+msgid "Soft and muted"
+msgstr ""
+
+#: admin/views/editor.php:372
+msgid "Black and white"
+msgstr ""
+
+#: admin/views/editor.php:378
+msgid "Text alignment"
+msgstr ""
+
+#: admin/views/editor.php:381
+msgid "Centred"
+msgstr ""
+
+#: admin/views/editor.php:387
+msgid "Shadow"
+msgstr ""
+
+#: admin/views/editor.php:389
+msgid "Soft"
+msgstr ""
+
+#: admin/views/editor.php:390
+msgid "Strong"
+msgstr ""
+
+#: admin/views/editor.php:397
+msgid "Blur the page behind a centred popup"
+msgstr ""
+
+#: admin/views/editor.php:399
+msgid "Size"
+msgstr ""
+
+#: admin/views/editor.php:401
+msgid "Width"
+msgstr ""
+
+#: admin/views/editor.php:402
+msgid "Height"
+msgstr ""
+
+#: admin/views/editor.php:402
+msgid ""
+"Leave at 0 to fit the content. On phones the height always fits the content."
+msgstr ""
+
+#: admin/views/editor.php:408
+msgid "Placement"
+msgstr ""
+
+#: admin/views/editor.php:410
+msgid "Centre of the screen, page dimmed"
+msgstr ""
+
+#: admin/views/editor.php:411
+msgid "Bottom right corner, page stays usable"
+msgstr ""
+
+#: admin/views/editor.php:412
+msgid "Bottom left corner, page stays usable"
+msgstr ""
+
+#: admin/views/editor.php:419
+msgid "Motion & close button"
+msgstr ""
+
+#: admin/views/editor.php:424
+msgid "Entrance"
+msgstr ""
+
+#: admin/views/editor.php:426
+msgid "Rise gently"
+msgstr ""
+
+#: admin/views/editor.php:427
+msgid "Fade"
+msgstr ""
+
+#: admin/views/editor.php:428
+msgid "Settle in (soft zoom)"
+msgstr ""
+
+#: admin/views/editor.php:429
+msgid "Slide in from the side"
+msgstr ""
+
+#: admin/views/editor.php:430
+msgid "Drop in from above"
+msgstr ""
+
+#: admin/views/editor.php:437
+msgid "Close button"
+msgstr ""
+
+#: admin/views/editor.php:439
+msgid "Light square"
+msgstr ""
+
+#: admin/views/editor.php:440
+msgid "Dark square"
+msgstr ""
+
+#: admin/views/editor.php:441
+msgid "Light pill with the word Close"
+msgstr ""
+
+#: admin/views/editor.php:442
+msgid "Plain X"
+msgstr ""
+
+#: admin/views/editor.php:448
+msgid "Animation length"
+msgstr ""
+
+#: admin/views/editor.php:448
+msgid "Visitors who ask their device for reduced motion get a plain fade."
+msgstr ""
+
+#: admin/views/editor.php:454
+msgid "Show on"
+msgstr ""
+
+#: admin/views/editor.php:455
+msgid "The whole website"
+msgstr ""
+
+#: admin/views/editor.php:456
+msgid "The homepage only"
+msgstr ""
+
+#: admin/views/editor.php:457
+msgid "Only the pages, posts and categories I choose"
+msgstr ""
+
+#: admin/views/editor.php:462
+msgid "Pages"
+msgstr ""
+
+#: admin/views/editor.php:463
+msgid "Posts"
+msgstr ""
+
+#: admin/views/editor.php:464
+msgid "Categories"
+msgstr ""
+
+#: admin/views/editor.php:464
+msgid "The category archive and every post in it."
+msgstr ""
+
+#: admin/views/editor.php:468
+msgid "Never show on"
+msgstr ""
+
+#: admin/views/editor.php:470
+msgid "Excluded pages"
+msgstr ""
+
+#: admin/views/editor.php:471
+msgid "Excluded posts"
+msgstr ""
+
+#: admin/views/editor.php:475
+msgid "Place it by hand (any theme, block editor or Elementor)"
+msgstr ""
+
+#: admin/views/editor.php:477
+msgid ""
+"Shortcode: shows this popup on the page where you put it, whatever the rules "
+"above say."
+msgstr ""
+
+#: admin/views/editor.php:478 admin/views/editor.php:482
+msgid "Copy"
+msgstr ""
+
+#: admin/views/editor.php:479
+msgid "With a button that opens it, and no automatic opening:"
+msgstr ""
+
+#: admin/views/editor.php:481
+msgid ""
+"In Elementor, use the Shortcode widget, or set any button's link to the "
+"address below. Menu links work the same way."
+msgstr ""
+
+#: admin/views/editor.php:484
+msgid "Save the popup first to get its shortcode."
+msgstr ""
+
+#: admin/views/editor.php:494
+msgid "Open the popup"
+msgstr ""
+
+#: admin/views/editor.php:496
+msgid "As soon as the page loads"
+msgstr ""
+
+#: admin/views/editor.php:497
+msgid "After a delay"
+msgstr ""
+
+#: admin/views/editor.php:498
+msgid "After the visitor scrolls part of the page"
+msgstr ""
+
+#: admin/views/editor.php:499
+msgid "When a chosen part of the page comes into view"
+msgstr ""
+
+#: admin/views/editor.php:500
+msgid "When the visitor is about to leave"
+msgstr ""
+
+#: admin/views/editor.php:501
+msgid "When the visitor stops doing anything for a while"
+msgstr ""
+
+#: admin/views/editor.php:502
+msgid "When the visitor comes back to this browser tab"
+msgstr ""
+
+#: admin/views/editor.php:503
+msgid "After the visitor has looked at several pages"
+msgstr ""
+
+#: admin/views/editor.php:504
+msgid "After some time on the website (across pages)"
+msgstr ""
+
+#: admin/views/editor.php:505
+msgid "Only when something is clicked (CSS selector)"
+msgstr ""
+
+#: admin/views/editor.php:510
+msgid "Delay in seconds"
+msgstr ""
+
+#: admin/views/editor.php:511
+msgid "Scrolled"
+msgstr ""
+
+#: admin/views/editor.php:513
+msgid "CSS selector of the element(s)"
+msgstr ""
+
+#: admin/views/editor.php:513
+msgid ""
+"e.g. .open-offer, #enquire-button or .site-footer. For \"comes into view\" "
+"the popup opens when a quarter of it is on screen. Links to #safari-popup-ID "
+"always open it too."
+msgstr ""
+
+#: admin/views/editor.php:516
+msgid "On a computer: when the mouse heads for the tabs or the address bar."
+msgstr ""
+
+#: admin/views/editor.php:517
+msgid ""
+"On phones and tablets: when the visitor swipes quickly back up after reading "
+"down the page"
+msgstr ""
+
+#: admin/views/editor.php:519
+msgid "Seconds without scrolling, typing or moving the mouse"
+msgstr ""
+
+#: admin/views/editor.php:519
+msgid "5 to 600."
+msgstr ""
+
+#: admin/views/editor.php:520
+msgid ""
+"Opens when the visitor switches back to the website after at least a few "
+"seconds in another tab or app. A good moment for a reminder."
+msgstr ""
+
+#: admin/views/editor.php:521
+msgid "Open on this page of the visit"
+msgstr ""
+
+#: admin/views/editor.php:521
+msgid "2 to 20. Counts the pages of the visit that have a popup on them."
+msgstr ""
+
+#: admin/views/editor.php:522
+msgid "Seconds on the website"
+msgstr ""
+
+#: admin/views/editor.php:522
+msgid ""
+"10 to 3600. Counted from the first page of the visit that has a popup on it."
+msgstr ""
+
+#: admin/views/editor.php:524
+msgid "How often"
+msgstr ""
+
+#: admin/views/editor.php:526
+msgid "Show it to the same visitor"
+msgstr ""
+
+#: admin/views/editor.php:526
+msgid ""
+"Remembered in the visitor's browser only. Opening it by click always works."
+msgstr ""
+
+#: admin/views/editor.php:529
+msgid "Schedule"
+msgstr ""
+
+#: admin/views/editor.php:532
+msgid "Starts"
+msgstr ""
+
+#: admin/views/editor.php:532
+msgid "Empty = straight away."
+msgstr ""
+
+#: admin/views/editor.php:533
+msgid "Ends"
+msgstr ""
+
+#: admin/views/editor.php:533
+msgid "Empty = no end. Ended popups stop by themselves."
+msgstr ""
+
+#. translators: %s: timezone name.
+#: admin/views/editor.php:539
+#, php-format
+msgid "Times are in the site's timezone: %s (Settings → General)."
+msgstr ""
+
+#: admin/views/editor.php:543
+msgid "Priority"
+msgstr ""
+
+#: admin/views/editor.php:544
+msgid "Priority (1 to 100)"
+msgstr ""
+
+#: admin/views/editor.php:544
+msgid ""
+"When more than one popup could open on a page, the highest number wins. Only "
+"one popup ever shows at a time."
+msgstr ""
+
+#: admin/views/editor.php:549
+msgid "Closing"
+msgstr ""
+
+#: admin/views/editor.php:550
+msgid "Close when the visitor clicks outside the popup"
+msgstr ""
+
+#: admin/views/editor.php:550
+msgid "The close button and the Escape key always work."
+msgstr ""
+
+#: admin/views/editor.php:551
+msgid "Close by itself after (seconds)"
+msgstr ""
+
+#: admin/views/editor.php:551
+msgid ""
+"0 = never. It stays open as soon as the visitor points at it, taps it or "
+"types in it."
+msgstr ""
+
+#: admin/views/editor.php:553
+msgid "After the visitor acts"
+msgstr ""
+
+#: admin/views/editor.php:557
+msgid "When the visitor clicks the button or signs up"
+msgstr ""
+
+#: admin/views/editor.php:559
+msgid "Keep following \"How often\" (under When)"
+msgstr ""
+
+#: admin/views/editor.php:560
+msgid "Never open it by itself for that visitor again"
+msgstr ""
+
+#: admin/views/editor.php:566
+msgid "Reopen tab"
+msgstr ""
+
+#: admin/views/editor.php:567
+msgid ""
+"After the popup is closed, leave a small tab at the bottom of the screen "
+"that reopens it"
+msgstr ""
+
+#: admin/views/editor.php:567
+msgid ""
+"The tab stays on the following pages until the visitor uses it, hides it "
+"with its own ×, or clicks the button."
+msgstr ""
+
+#: admin/views/editor.php:568
+msgid "Tab text"
+msgstr ""
+
+#: admin/views/editor.php:568
+msgid "Short. Empty = the small label, or the headline."
+msgstr ""
+
+#: admin/views/editor.php:571
+msgid ""
+"Site-wide behaviour, such as waiting for the cookie banner and the quiet "
+"time between popups, is under Safari Popup Studio → Settings."
+msgstr ""
+
+#: admin/views/editor.php:578
+msgid "Devices"
+msgstr ""
+
+#: admin/views/editor.php:582
+msgid "Desktop (wider than 1024 px)"
+msgstr ""
+
+#: admin/views/editor.php:583
+msgid "Tablet (768 to 1024 px, and touch screens up to 1366 px)"
+msgstr ""
+
+#: admin/views/editor.php:584
+msgid "Phone (narrower than 768 px)"
+msgstr ""
+
+#: admin/views/editor.php:590
+msgid "With no device ticked the popup never opens by itself."
+msgstr ""
+
+#: admin/views/editor.php:596 admin/views/signups.php:98
+#: admin/views/signups.php:117 includes/class-signups.php:300
+msgid "Language"
+msgstr ""
+
+#: admin/views/editor.php:597
+msgid "Every language"
+msgstr ""
+
+#: admin/views/editor.php:599
+msgid ""
+"For a site in several languages: duplicate the popup, translate the copy and "
+"set each one's language. Works with WPML, Polylang and TranslatePress; "
+"translators that work on the page (TranslatePress, Beaver Press) also "
+"translate a popup set to Every language."
+msgstr ""
+
+#: admin/views/editor.php:605
+msgid "Live preview"
+msgstr ""
+
+#: admin/views/editor.php:608
+msgid "Preview size"
+msgstr ""
+
+#: admin/views/editor.php:609
+msgid "Desktop"
+msgstr ""
+
+#: admin/views/editor.php:610
+msgid "Tablet"
+msgstr ""
+
+#: admin/views/editor.php:611
+msgid "Phone"
+msgstr ""
+
+#: admin/views/editor.php:613
+msgid "Replay"
+msgstr ""
+
+#: admin/views/editor.php:621
+msgid ""
+"Updates as you type. The page behind is a placeholder; use Preview on site "
+"to see it on a real page."
+msgstr ""
+
+#: admin/views/manager.php:36
+msgid "All"
+msgstr ""
+
+#: admin/views/manager.php:37 includes/class-admin.php:718
+msgid "Live"
+msgstr ""
+
+#: admin/views/manager.php:38
+msgid "Not live"
+msgstr ""
+
+#: admin/views/manager.php:42 includes/class-admin.php:55
+#: includes/class-admin.php:88
+msgid "Popups"
+msgstr ""
+
+#: admin/views/manager.php:70 admin/views/manager.php:121
+msgid "Status"
+msgstr ""
+
+#: admin/views/manager.php:71 admin/views/manager.php:132
+msgid "Shows"
+msgstr ""
+
+#: admin/views/manager.php:74 admin/views/manager.php:138
+msgid "Result"
+msgstr ""
+
+#: admin/views/manager.php:82
+msgid "No popups in this view."
+msgstr ""
+
+#: admin/views/manager.php:85
+msgid "Create the first one"
+msgstr ""
+
+#. translators: 1: layout name, 2: priority number.
+#: admin/views/manager.php:108
+#, php-format
+msgid "%1$s · priority %2$d"
+msgstr ""
+
+#: admin/views/manager.php:112
+msgid "Edit"
+msgstr ""
+
+#: admin/views/manager.php:113
+msgid "Preview"
+msgstr ""
+
+#: admin/views/manager.php:114
+msgid "Switch off"
+msgstr ""
+
+#: admin/views/manager.php:114
+msgid "Switch on"
+msgstr ""
+
+#: admin/views/manager.php:115
+msgid "Statistics"
+msgstr ""
+
+#: admin/views/manager.php:116
+msgid "Duplicate"
+msgstr ""
+
+#: admin/views/manager.php:117 admin/views/signups.php:111
+msgid "Delete"
+msgstr ""
+
+#: admin/views/manager.php:119 admin/views/signups.php:113
+msgid "Show more details"
+msgstr ""
+
+#. translators: %s: end date.
+#: admin/views/manager.php:127
+#, php-format
+msgid "until %s"
+msgstr ""
+
+#. translators: %s: number of sign-ups.
+#: admin/views/manager.php:142
+#, php-format
+msgid "%s sign-up"
+msgid_plural "%s sign-ups"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: click-through rate.
+#: admin/views/manager.php:147
+#, php-format
+msgid "%s CTR"
+msgstr ""
+
+#: admin/views/manager.php:155
+msgid ""
+"Figures cover the last 30 days. When several popups could open on the same "
+"page, only the one with the highest priority does."
+msgstr ""
+
+#: admin/views/settings.php:13
+msgid "Popup Settings"
+msgstr ""
+
+#: admin/views/settings.php:17
+msgid ""
+"This site is behind a proxy or CDN. Sign-up and statistics limits count "
+"requests per visitor address, and here many visitors may share the proxy's "
+"address. Ask your developer to pass the real address through the "
+"safari_popup_client_ip filter."
+msgstr ""
+
+#: admin/views/settings.php:27
+msgid "Popups on the website"
+msgstr ""
+
+#: admin/views/settings.php:29
+msgid "Show popups"
+msgstr ""
+
+#: admin/views/settings.php:30
+msgid "Turn off to hide every popup at once without changing any of them."
+msgstr ""
+
+#: admin/views/settings.php:34
+msgid "Cookie banner"
+msgstr ""
+
+#: admin/views/settings.php:36
+msgid "Wait until the visitor has answered the cookie banner"
+msgstr ""
+
+#: admin/views/settings.php:37
+msgid ""
+"Popups that open by themselves wait while a cookie banner is on screen. "
+"Links and buttons that open a popup are not affected."
+msgstr ""
+
+#: admin/views/settings.php:39
+msgid "Banners to look for (CSS selectors, separated by commas)"
+msgstr ""
+
+#: admin/views/settings.php:42
+msgid ""
+"Covers the common cookie plugins and the African Travel Tour theme. Leave "
+"empty to restore the list."
+msgstr ""
+
+#: admin/views/settings.php:46
+msgid "Quiet time"
+msgstr ""
+
+#: admin/views/settings.php:48
+msgid "minutes"
+msgstr ""
+
+#: admin/views/settings.php:49
+msgid ""
+"After a visitor closes a popup, no other popup opens by itself for this long."
+msgstr ""
+
+#: admin/views/settings.php:53 admin/views/settings.php:56
+msgid "Remember visitors with"
+msgstr ""
+
+#: admin/views/settings.php:57
+msgid "Browser storage (recommended)"
+msgstr ""
+
+#: admin/views/settings.php:58
+msgid "Cookies named sps_ and the popup ID"
+msgstr ""
+
+#: admin/views/settings.php:59
+msgid ""
+"Only dates are kept, to apply each popup's \"how often\" setting. Nothing is "
+"sent to the server."
+msgstr ""
+
+#: admin/views/settings.php:64
+msgid "When the plugin is deleted"
+msgstr ""
+
+#: admin/views/settings.php:66
+msgid "Keep popups, statistics and sign-ups"
+msgstr ""
+
+#: admin/views/settings.php:67
+msgid "Deactivating never removes anything."
+msgstr ""
+
+#: admin/views/settings.php:72
+msgid "Save Changes"
+msgstr ""
+
+#: admin/views/settings.php:75
+msgid "Included photographs"
+msgstr ""
+
+#: admin/views/settings.php:76
+msgid ""
+"From Wikimedia Commons. Credit them on the photo or on a photo-credits page; "
+"the licences ask for it, except the public-domain photo."
+msgstr ""
+
+#: admin/views/settings.php:81
+msgid "Credit"
+msgstr ""
+
+#: admin/views/settings.php:82
+msgid "Licence"
+msgstr ""
+
+#: admin/views/settings.php:83
+msgid "Source"
+msgstr ""
+
+#: admin/views/settings.php:92
+msgid "Wikimedia Commons"
+msgstr ""
+
+#. translators: %d: popup ID.
+#: admin/views/signups.php:29
+#, php-format
+msgid "Deleted campaign #%d"
+msgstr ""
+
+#: admin/views/signups.php:39
+msgid "Download CSV"
+msgstr ""
+
+#: admin/views/signups.php:48
+msgid "Filter by campaign"
+msgstr ""
+
+#: admin/views/signups.php:50
+msgid "All campaigns"
+msgstr ""
+
+#. translators: 1: campaign name, 2: number of sign-ups.
+#: admin/views/signups.php:55
+#, php-format
+msgid "%1$s (%2$s)"
+msgstr ""
+
+#. translators: %s: number of sign-ups.
+#: admin/views/signups.php:66
+#, php-format
+msgid "%s item"
+msgid_plural "%s items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/views/signups.php:95 admin/views/signups.php:108
+#: includes/class-signups.php:284
+msgid "Email"
+msgstr ""
+
+#: admin/views/signups.php:96 admin/views/signups.php:115
+#: includes/class-renderer.php:189
+msgid "First name"
+msgstr ""
+
+#: admin/views/signups.php:99 admin/views/signups.php:118
+msgid "Date"
+msgstr ""
+
+#: admin/views/signups.php:104
+msgid ""
+"No sign-ups yet. Turn on the email sign-up form under Words & links in a "
+"popup to start collecting them."
+msgstr ""
+
+#: admin/views/signups.php:124
+msgid ""
+"Each sign-up keeps the wording the visitor agreed to (hover the date). To "
+"remove one person everywhere, use Tools → Erase Personal Data."
+msgstr ""
+
+#: admin/views/signups.php:127 admin/views/signups.php:138
+msgid "Delete sign-ups"
+msgstr ""
+
+#: admin/views/signups.php:131
+msgid "Which sign-ups"
+msgstr ""
+
+#: admin/views/signups.php:133
+msgid "Every campaign"
+msgstr ""
+
+#: includes/class-admin.php:54 includes/class-signups.php:48
+msgid "Safari Popup Studio"
+msgstr ""
+
+#: includes/class-admin.php:56
+msgid "Add new popup"
+msgstr ""
+
+#: includes/class-admin.php:56
+msgid "Add New"
+msgstr ""
+
+#: includes/class-admin.php:57
+msgid "Popup analytics"
+msgstr ""
+
+#: includes/class-admin.php:57
+msgid "Analytics"
+msgstr ""
+
+#: includes/class-admin.php:58
+msgid "Email sign-ups"
+msgstr ""
+
+#: includes/class-admin.php:59
+msgid "Settings"
+msgstr ""
+
+#: includes/class-admin.php:141 includes/class-renderer.php:177
+msgid "Email address"
+msgstr ""
+
+#: includes/class-admin.php:142 includes/class-renderer.php:178
+msgid "Your email address"
+msgstr ""
+
+#: includes/class-admin.php:143 includes/class-renderer.php:179
+msgid "Sign up"
+msgstr ""
+
+#: includes/class-admin.php:144 includes/class-renderer.php:180
+msgid "Yes, send me news and offers by email. I can unsubscribe at any time."
+msgstr ""
+
+#: includes/class-admin.php:147
+msgid "Choose a photo"
+msgstr ""
+
+#: includes/class-admin.php:148
+msgid "Use this photo"
+msgstr ""
+
+#: includes/class-admin.php:149
+msgid "Delete this popup and its statistics? This cannot be undone."
+msgstr ""
+
+#: includes/class-admin.php:150
+msgid "Delete these statistics? This cannot be undone."
+msgstr ""
+
+#: includes/class-admin.php:151
+msgid ""
+"Delete these sign-ups? This cannot be undone. Download them first if you "
+"need them."
+msgstr ""
+
+#: includes/class-admin.php:152
+msgid "Delete this sign-up?"
+msgstr ""
+
+#: includes/class-admin.php:153
+msgid "Copied"
+msgstr ""
+
+#: includes/class-admin.php:154
+msgid "You have unsaved changes."
+msgstr ""
+
+#: includes/class-admin.php:155
+msgid "Text on background"
+msgstr ""
+
+#: includes/class-admin.php:156
+msgid "Button text on button"
+msgstr ""
+
+#: includes/class-admin.php:157
+msgid "Small label on background"
+msgstr ""
+
+#: includes/class-admin.php:158
+msgid " and "
+msgstr ""
+
+#: includes/class-admin.php:159
+msgid "contrast is below 4.5:1, which some visitors will find hard to read."
+msgstr ""
+
+#: includes/class-admin.php:242 includes/class-popup-manager.php:614
+msgid "That popup no longer exists."
+msgstr ""
+
+#: includes/class-admin.php:252 includes/class-popup-manager.php:654
+#: includes/class-popup-manager.php:659
+msgid "Discover Tanzania"
+msgstr ""
+
+#: includes/class-admin.php:253
+msgid "Your next safari starts here."
+msgstr ""
+
+#: includes/class-admin.php:254
+msgid "Tell visitors in a sentence or two why this is worth a look."
+msgstr ""
+
+#: includes/class-admin.php:255
+msgid "Explore"
+msgstr ""
+
+#: includes/class-admin.php:324
+msgid "Popup saved."
+msgstr ""
+
+#: includes/class-admin.php:325
+msgid "Popup switched on."
+msgstr ""
+
+#: includes/class-admin.php:326
+msgid "Popup switched off."
+msgstr ""
+
+#: includes/class-admin.php:327
+msgid "Copy created. It is switched off until you turn it on."
+msgstr ""
+
+#: includes/class-admin.php:328
+msgid "Popup deleted."
+msgstr ""
+
+#: includes/class-admin.php:329
+msgid "Statistics deleted."
+msgstr ""
+
+#: includes/class-admin.php:330
+msgid "Settings saved."
+msgstr ""
+
+#: includes/class-admin.php:331
+msgid "Sign-up deleted."
+msgstr ""
+
+#: includes/class-admin.php:332
+msgid "Sign-ups deleted."
+msgstr ""
+
+#: includes/class-admin.php:333
+msgid "Something went wrong. Nothing was changed."
+msgstr ""
+
+#: includes/class-admin.php:545
+msgid "You are not allowed to manage popups."
+msgstr ""
+
+#: includes/class-admin.php:601
+msgid "Whole site"
+msgstr ""
+
+#: includes/class-admin.php:603
+msgid "Homepage"
+msgstr ""
+
+#. translators: %d: number of pages, posts and categories.
+#: includes/class-admin.php:607
+#, php-format
+msgid "%d chosen item"
+msgid_plural "%d chosen items"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of excluded pages and posts.
+#: includes/class-admin.php:614
+#, php-format
+msgid "%d excluded"
+msgid_plural "%d excluded"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-admin.php:631
+msgid "On page load"
+msgstr ""
+
+#. translators: %d: seconds.
+#: includes/class-admin.php:634
+#, php-format
+msgid "After %d second"
+msgid_plural "After %d seconds"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: percentage of the page.
+#: includes/class-admin.php:637
+#, php-format
+msgid "After %d%% scrolled"
+msgstr ""
+
+#: includes/class-admin.php:639
+msgid "When an element comes into view"
+msgstr ""
+
+#: includes/class-admin.php:641
+msgid "Exit intent (all devices)"
+msgstr ""
+
+#: includes/class-admin.php:641
+msgid "Exit intent (computers)"
+msgstr ""
+
+#. translators: %d: seconds.
+#: includes/class-admin.php:644
+#, php-format
+msgid "After %d second idle"
+msgid_plural "After %d seconds idle"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-admin.php:646
+msgid "When the visitor returns to the tab"
+msgstr ""
+
+#. translators: %d: page number.
+#: includes/class-admin.php:649
+#, php-format
+msgid "On page %d of a visit"
+msgstr ""
+
+#. translators: %d: seconds.
+#: includes/class-admin.php:652
+#, php-format
+msgid "After %d second on the site"
+msgid_plural "After %d seconds on the site"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-admin.php:654
+msgid "On click"
+msgstr ""
+
+#: includes/class-admin.php:682
+msgid "Ivory & forest"
+msgstr ""
+
+#: includes/class-admin.php:683
+msgid "Sand & terracotta"
+msgstr ""
+
+#: includes/class-admin.php:684
+msgid "Bush & cream"
+msgstr ""
+
+#: includes/class-admin.php:685
+msgid "Maroon & beige"
+msgstr ""
+
+#: includes/class-admin.php:686
+msgid "Night & gold"
+msgstr ""
+
+#: includes/class-admin.php:687
+msgid "Paper & ink"
+msgstr ""
+
+#: includes/class-admin.php:700
+msgid "Once per visit (browser session)"
+msgstr ""
+
+#: includes/class-admin.php:701
+msgid "Once a day"
+msgstr ""
+
+#: includes/class-admin.php:702
+msgid "Once every 7 days"
+msgstr ""
+
+#: includes/class-admin.php:703
+msgid "Once every 30 days"
+msgstr ""
+
+#: includes/class-admin.php:704
+msgid "Every page view"
+msgstr ""
+
+#: includes/class-admin.php:705
+msgid "Until closed once, then never again"
+msgstr ""
+
+#: includes/class-admin.php:719
+msgid "Off"
+msgstr ""
+
+#: includes/class-admin.php:720
+msgid "Scheduled"
+msgstr ""
+
+#: includes/class-admin.php:721
+msgid "Ended"
+msgstr ""
+
+#: includes/class-admin.php:755
+msgid "Filter…"
+msgstr ""
+
+#: includes/class-admin.php:755
+msgid "Filter the list"
+msgstr ""
+
+#: includes/class-admin.php:759
+msgid "Nothing to choose yet."
+msgstr ""
+
+#: includes/class-frontend.php:140 includes/class-renderer.php:190
+msgid "Please enter a valid email address."
+msgstr ""
+
+#: includes/class-frontend.php:141 includes/class-renderer.php:191
+msgid "Please tick the box to agree."
+msgstr ""
+
+#: includes/class-frontend.php:142
+msgid "Sending…"
+msgstr ""
+
+#: includes/class-frontend.php:143 includes/class-rest-api.php:219
+msgid "Sorry, that did not work. Please try again."
+msgstr ""
+
+#: includes/class-images.php:33
+msgid "Great Migration, northern Serengeti"
+msgstr ""
+
+#: includes/class-images.php:34
+msgid ""
+"Wildebeest of the Great Migration at the Mara River, Kogatende, northern "
+"Serengeti"
+msgstr ""
+
+#: includes/class-images.php:40
+msgid "Male lion, Serengeti"
+msgstr ""
+
+#: includes/class-images.php:41
+msgid "A male lion standing in Serengeti National Park, Tanzania"
+msgstr ""
+
+#: includes/class-images.php:47
+msgid "Acacia at sunrise, Serengeti"
+msgstr ""
+
+#: includes/class-images.php:48
+msgid "An acacia tree against the rising sun in Serengeti National Park"
+msgstr ""
+
+#: includes/class-images.php:50
+msgid "Public domain"
+msgstr ""
+
+#: includes/class-images.php:54
+msgid "Serengeti plains"
+msgstr ""
+
+#: includes/class-images.php:55
+msgid "Open Serengeti grassland with a lone acacia tree"
+msgstr ""
+
+#: includes/class-images.php:61
+msgid "Ngorongoro Crater"
+msgstr ""
+
+#: includes/class-images.php:62
+msgid "The Ngorongoro Crater seen from the rim"
+msgstr ""
+
+#: includes/class-images.php:68
+msgid "Baobab, Tarangire"
+msgstr ""
+
+#: includes/class-images.php:69
+msgid "A large baobab tree beside a track in Tarangire National Park"
+msgstr ""
+
+#: includes/class-images.php:75
+msgid "Mount Meru, Arusha"
+msgstr ""
+
+#: includes/class-images.php:76
+msgid "Mount Meru above the forest near Arusha, Tanzania"
+msgstr ""
+
+#. translators: 1: photographer, 2: licence name.
+#: includes/class-images.php:124
+#, php-format
+msgid "Photo: %1$s, %2$s, Wikimedia Commons"
+msgstr ""
+
+#: includes/class-popup-manager.php:65
+msgid "Safari popups"
+msgstr ""
+
+#: includes/class-popup-manager.php:66
+msgid "Safari popup"
+msgstr ""
+
+#: includes/class-popup-manager.php:91
+msgid "Cinematic Safari"
+msgstr ""
+
+#: includes/class-popup-manager.php:92
+msgid "Wide photo on the left, story on the right."
+msgstr ""
+
+#: includes/class-popup-manager.php:95
+msgid "Full-Bleed Luxury"
+msgstr ""
+
+#: includes/class-popup-manager.php:96
+msgid "Photo fills the window, words on an ivory card."
+msgstr ""
+
+#: includes/class-popup-manager.php:99
+msgid "Split Editorial"
+msgstr ""
+
+#: includes/class-popup-manager.php:100
+msgid "Magazine spread: words left, framed photo right."
+msgstr ""
+
+#: includes/class-popup-manager.php:103
+msgid "Special Offer"
+msgstr ""
+
+#: includes/class-popup-manager.php:104
+msgid "Photo band, offer stamp and expiry line."
+msgstr ""
+
+#: includes/class-popup-manager.php:107
+msgid "Safari Destination"
+msgstr ""
+
+#: includes/class-popup-manager.php:108
+msgid "Big destination name and three quick facts."
+msgstr ""
+
+#: includes/class-popup-manager.php:111
+msgid "Minimal Premium"
+msgstr ""
+
+#: includes/class-popup-manager.php:112
+msgid "Small card. Can sit in a corner and leave the page usable."
+msgstr ""
+
+#: includes/class-popup-manager.php:115
+msgid "Photo Card"
+msgstr ""
+
+#: includes/class-popup-manager.php:116
+msgid "Light words on the photo, outlined button. Can sit in a corner."
+msgstr ""
+
+#: includes/class-popup-manager.php:522
+msgid "Untitled campaign"
+msgstr ""
+
+#. translators: %s: campaign name.
+#: includes/class-popup-manager.php:619
+#, php-format
+msgid "%s (copy)"
+msgstr ""
+
+#: includes/class-popup-manager.php:655
+msgid "Your African Safari Begins Here."
+msgstr ""
+
+#: includes/class-popup-manager.php:656
+msgid ""
+"From the endless plains of the Serengeti to the breathtaking landscapes of "
+"Ngorongoro, discover unforgettable safari experiences across Tanzania."
+msgstr ""
+
+#: includes/class-popup-manager.php:657
+msgid "Explore our safaris"
+msgstr ""
+
+#: includes/class-popup-manager.php:665
+msgid "Demo: Your African Safari Begins Here"
+msgstr ""
+
+#: includes/class-renderer.php:181
+msgid "Thank you. You are on the list."
+msgstr ""
+
+#: includes/class-renderer.php:221
+msgid "Leave this empty"
+msgstr ""
+
+#: includes/class-renderer.php:232
+msgid "Privacy policy"
+msgstr ""
+
+#: includes/class-renderer.php:256
+msgid "Hide this tab"
+msgstr ""
+
+#: includes/class-renderer.php:331
+msgid "Close"
+msgstr ""
+
+#: includes/class-rest-api.php:135 includes/class-rest-api.php:173
+msgid "Unknown popup."
+msgstr ""
+
+#: includes/class-rest-api.php:148
+msgid "Too many requests."
+msgstr ""
+
+#: includes/class-rest-api.php:194
+msgid "Too many attempts. Please try again in a few minutes."
+msgstr ""
+
+#: includes/class-signups.php:44
+msgid "Use this if any popup on the site has an email sign-up form."
+msgstr ""
+
+#: includes/class-signups.php:45
+msgid ""
+"When you sign up in one of our popups we keep your email address, your first "
+"name if you give it, the wording you agreed to, the page and language you "
+"signed up from, and the date. We use them only to send you what you signed "
+"up for. You can ask us to see or delete them at any time."
+msgstr ""
+
+#: includes/class-signups.php:46
+msgid ""
+"Our popups remember in your browser when you last saw or closed them, so "
+"they do not keep reappearing. This stays on your device. Our popup "
+"statistics are counts only and contain nothing about you."
+msgstr ""
+
+#: includes/class-signups.php:236 includes/class-signups.php:253
+msgid "Safari Popup Studio sign-ups"
+msgstr ""
+
+#: includes/class-signups.php:280
+msgid "Popup sign-ups"
+msgstr ""
+
+#: includes/class-signups.php:288
+msgid "Name"
+msgstr ""
+
+#: includes/class-signups.php:296
+msgid "Agreed to"
+msgstr ""
+
+#: includes/class-signups.php:304
+msgid "Page"
+msgstr ""
+
+#: includes/class-signups.php:308
+msgid "Signed up (UTC)"
+msgstr ""

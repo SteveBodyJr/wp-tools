@@ -1,0 +1,6 @@
+<wpml-config>
+	<!-- Popups are matched to a language by their own Language setting (one popup per language), so WPML should not filter or duplicate them. -->
+	<custom-types>
+		<custom-type translate="0">safari_popup</custom-type>
+	</custom-types>
+</wpml-config>
