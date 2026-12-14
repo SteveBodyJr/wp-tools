@@ -61,15 +61,15 @@
         "beaver-chameleon": {
             "slug": "beaver-chameleon",
             "name": "Beaver Chameleon",
-            "version": "1.0.0",
+            "version": "1.2.0",
             "description": "A daily-mutating honeypot and a human-interaction trap for the comment and login forms — invisible to visitors, expensive for a bot to reverse-engineer, and every block is logged rather than just dis…",
             "requires": "5.8",
             "requires_php": "7.4",
             "tested": "7.0",
             "author": "Digital Beaver",
             "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-chameleon",
-            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-chameleon-1.0.0/beaver-chameleon-1.0.0.zip",
-            "sha256": "f35cc5c5b245d1d228f0c7e58859423f587529acaf65057889aebf94abed6785"
+            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-chameleon-1.2.0/beaver-chameleon-1.2.0.zip",
+            "sha256": "e5b43700333b25e7abd3508fa5a0ff435cd5b3ef8f14d4afe1d1008dc1035c5f"
         },
         "beaver-debug": {
             "slug": "beaver-debug",
