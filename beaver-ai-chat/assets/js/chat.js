@@ -51,7 +51,6 @@
 	var STORE_HISTORY = 'bac_history';
 	var STORE_SID = 'bac_sid';
 	var STORE_NUDGE = 'bac_nudge_seen';
-	var STORE_NOTICE = 'bac_notice_seen';
 
 	var history = [];
 	var busy = false;
@@ -267,9 +266,9 @@
 	input.setAttribute( 'placeholder', C.placeholder || '' );
 
 	/*
-	 * The notice above the message box: the AI disclosure plus, when the site
-	 * has a privacy policy, a line linking to it. Once dismissed it stays
-	 * dismissed for this visitor, on every page and future visit.
+	 * The small line under the message box: the AI disclosure plus, when the
+	 * site has a privacy policy, a link to it. Since 2.1.1 it is one quiet
+	 * line rather than a box, so it always shows and has nothing to dismiss.
 	 */
 	var notice = root.querySelector( '[data-bac-notice]' );
 	var agree = root.querySelector( '[data-bac-agree]' );
@@ -286,27 +285,9 @@
 		agree.appendChild( document.createTextNode( parts[ 1 ] || '' ) );
 	}
 
-	function noticeSeen() {
-		try {
-			return window.localStorage.getItem( STORE_NOTICE ) === '1';
-		} catch ( e ) {
-			return false;
-		}
-	}
-
-	if ( notice && ( C.footerNote || C.privacy ) && ! noticeSeen() ) {
+	if ( notice && ( C.footerNote || C.privacy ) ) {
 		notice.hidden = false;
 	}
-
-	each( '[data-bac-notice-close]', function ( el ) {
-		el.addEventListener( 'click', function () {
-			notice.hidden = true;
-			try {
-				window.localStorage.setItem( STORE_NOTICE, '1' );
-			} catch ( e ) {}
-			input.focus();
-		} );
-	} );
 
 	if ( waBtn && C.whatsapp ) {
 		waBtn.href = 'https://wa.me/' + C.whatsapp + '?text=' + encodeURIComponent( C.waMessage || '' );
@@ -340,14 +321,21 @@
 	}
 
 	/*
-	 * Suggested questions sit just above the message box, right aligned like
+	 * Suggested questions sit right under the greeting, right aligned like
 	 * the visitor's own messages: they read as things you could say next.
 	 * They go once the conversation has started.
 	 */
 	function renderChips() {
+		var fresh = history.length <= 1 && ! ended;
+
 		chips.innerHTML = '';
 
-		if ( history.length > 1 || ended ) {
+		// Before the first question the greeting and suggestions sit together
+		// at the top, with the message box at the bottom, instead of leaving
+		// an empty gap between the greeting and the suggestions.
+		root.classList.toggle( 'bac-fresh', fresh );
+
+		if ( ! fresh ) {
 			return;
 		}
 

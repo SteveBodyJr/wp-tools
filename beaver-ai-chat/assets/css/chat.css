@@ -152,6 +152,8 @@
 @media (min-width: 601px) {
 	#bac-root.bac-has-label #bac-launch {
 		padding: 0 22px 0 18px;
+		/* A labelled launcher follows the corner style; the round one stays round. */
+		border-radius: var(--bac-radius-pill, 999px);
 	}
 
 	#bac-root.bac-has-label .bac-launch-label {
@@ -163,6 +165,7 @@
 
 	#bac-root.bac-has-label.bac-open #bac-launch {
 		padding: 0;
+		border-radius: 999px;
 	}
 
 	#bac-root.bac-has-label.bac-open .bac-launch-label {
@@ -593,8 +596,8 @@
 
 /* ------------------------------------------------- Suggestions and actions */
 
-/* Both sit right aligned above the message box, like the visitor's own
-   messages, so they read as things the visitor could say or do next. */
+/* Suggestions sit right aligned, like the visitor's own messages, so they
+   read as things the visitor could say next. */
 #bac-panel .bac-chips,
 #bac-panel .bac-cta {
 	flex: 0 0 auto;
@@ -604,6 +607,75 @@
 	gap: 8px;
 	padding: 4px 18px 14px;
 	background: var(--bac-bg);
+}
+
+/* Before the first question: greeting and suggestions together at the top,
+   the message box held at the bottom, no empty gap between them. */
+#bac-root.bac-fresh .bac-log {
+	flex: 0 1 auto;
+}
+
+#bac-root.bac-fresh .bac-chips {
+	padding-top: 6px;
+}
+
+#bac-root.bac-fresh .bac-bottom {
+	margin-top: auto;
+}
+
+/* The quote button is an action, not something the visitor said, so it is
+   a full-width bar pinned above the message box rather than a pill on the
+   visitors' side of the conversation. */
+#bac-panel .bac-cta {
+	flex-wrap: nowrap;
+	justify-content: stretch;
+	padding: 10px 14px 10px;
+	border-top: 1px solid var(--bac-line);
+}
+
+#bac-panel .bac-cta .bac-btn {
+	flex: 1 1 auto;
+	min-height: 44px;
+	border-radius: var(--bac-radius-button);
+}
+
+#bac-panel .bac-cta .bac-btn-primary {
+	white-space: nowrap;
+}
+
+/* Beside the quote bar, WhatsApp is a square icon button, so the quote
+   label stays on one line. The label stays for screen readers. */
+#bac-panel .bac-cta .bac-btn-wa {
+	flex: 0 0 44px;
+	width: 44px;
+	padding: 0;
+}
+
+#bac-panel .bac-cta .bac-btn-wa svg {
+	width: 20px;
+	height: 20px;
+}
+
+#bac-panel .bac-cta .bac-btn-wa [data-bac-wa-label] {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+#bac-panel .bac-cta .bac-btn-primary svg {
+	flex: 0 0 auto;
+	transition: transform .15s;
+}
+
+#bac-panel .bac-cta .bac-btn-primary:hover svg {
+	transform: translateX(3px);
+}
+
+#bac-panel .bac-cta .bac-btn-primary:disabled svg {
+	display: none;
 }
 
 #bac-panel .bac-chips:empty {
@@ -715,21 +787,18 @@
 	border-radius: 2px;
 }
 
-/* The notice tucks in behind the message box: its bottom edge runs under
-   the field, so the two read as one unit. */
+/* The AI disclosure and privacy link: one quiet line under the message
+   box, so it never takes room from the conversation. */
 #bac-panel .bac-notice {
-	position: relative;
-	margin-bottom: -24px;
-	padding: 12px 40px 36px 16px;
-	border-radius: 14px 14px 0 0;
-	background: var(--bac-soft);
-	color: var(--bac-ink-soft);
+	margin: 8px 4px 0;
+	text-align: center;
+	font-size: 11.5px;
+	line-height: 1.45;
+	color: var(--bac-muted);
 }
 
-#bac-panel .bac-notice p {
-	margin: 0;
-	font-size: 13px;
-	line-height: 1.5;
+#bac-panel .bac-notice[hidden] {
+	display: none;
 }
 
 #bac-panel .bac-notice a {
@@ -737,27 +806,6 @@
 	font-weight: 600;
 	text-decoration: underline;
 	text-underline-offset: 2px;
-}
-
-#bac-panel .bac-notice-x {
-	position: absolute;
-	top: 9px;
-	right: 9px;
-	width: 26px;
-	height: 26px;
-	padding: 0;
-	border: 0;
-	border-radius: 50%;
-	display: grid;
-	place-items: center;
-	color: var(--bac-muted);
-	background: transparent;
-	cursor: pointer;
-}
-
-#bac-panel .bac-notice-x:hover {
-	color: var(--bac-ink);
-	background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 #bac-panel .bac-compose {

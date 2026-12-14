@@ -4,7 +4,7 @@ Tags: ai, chat, chatbot, live chat, lead generation
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -209,6 +209,21 @@ variable. Create a template with one body variable in your Meta account, wait
 for approval, and put its name in the settings.
 
 == Changelog ==
+
+= 2.1.1 =
+* Improved: the quote button is now a full-width bar above the message box,
+  with an arrow, so it reads as an action instead of a message the visitor
+  sent.
+  When WhatsApp is on, its button beside the bar is a square icon, so the
+  quote label stays on one line.
+* Improved: the AI notice and privacy link are one small line under the
+  message box instead of a two-line box above it, giving the conversation
+  more room, especially on phones. There is nothing to dismiss any more.
+* Improved: before the first question, the suggested questions sit right
+  under the greeting instead of far below it.
+* Changed: new installs start with square corners, and speech bubbles that
+  match the window. Sites already using the plugin keep the corners they
+  have. A labelled launcher ("Ask Ollie") now follows the corner style.
 
 = 2.1.0 =
 * New: Detail fields. List the custom fields that hold an item's real detail

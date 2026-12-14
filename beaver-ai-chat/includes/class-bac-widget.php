@@ -593,6 +593,7 @@ class BAC_Widget {
 		<div class="bac-cta" data-bac-cta hidden>
 			<button type="button" class="bac-btn bac-btn-primary" data-bac-contact>
 				<span data-bac-contact-label></span>
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 			</button>
 			<a class="bac-btn bac-btn-wa" data-bac-wa href="#" target="_blank" rel="noopener nofollow" hidden>
 				<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.8 14.13c-.24.68-1.42 1.32-1.95 1.36-.5.04-.5.4-3.15-.66-2.66-1.05-4.31-3.77-4.44-3.95-.13-.18-1.06-1.41-1.06-2.68 0-1.27.67-1.9.9-2.16.24-.26.53-.32.7-.32.18 0 .35 0 .5.01.16.01.38-.06.59.45.24.55.8 1.9.87 2.04.07.13.11.29.02.47-.09.18-.13.29-.26.45-.13.16-.28.35-.4.47-.13.13-.27.28-.12.53.16.26.7 1.15 1.5 1.86 1.03.92 1.9 1.2 2.16 1.34.26.13.4.11.55-.07.16-.18.63-.73.8-.99.16-.26.33-.21.55-.13.22.08 1.4.66 1.64.78.24.13.4.18.46.29.06.11.06.63-.18 1.31z"/></svg>
@@ -601,13 +602,6 @@ class BAC_Widget {
 		</div>
 
 		<div class="bac-bottom">
-			<div class="bac-notice" data-bac-notice hidden>
-				<p><span data-bac-foot></span> <span data-bac-agree></span></p>
-				<button type="button" class="bac-notice-x" data-bac-notice-close aria-label="<?php echo $labels['dismiss']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>">
-					<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-				</button>
-			</div>
-
 			<form class="bac-compose" data-bac-form>
 				<div class="bac-field">
 					<textarea data-bac-input rows="1" aria-label="<?php echo $labels['message']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>"></textarea>
@@ -616,6 +610,8 @@ class BAC_Widget {
 					</button>
 				</div>
 			</form>
+
+			<p class="bac-notice" data-bac-notice hidden><span data-bac-foot></span> <span data-bac-agree></span></p>
 
 			<button type="button" class="bac-restart" data-bac-restart></button>
 

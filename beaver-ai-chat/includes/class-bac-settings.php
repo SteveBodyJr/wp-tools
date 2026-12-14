@@ -141,8 +141,8 @@ class BAC_Settings {
 			'credit'           => 1,
 			'position'         => 'right',
 			'theme'            => 'auto',
-			'corner_style'     => 'rounded',
-			'bubble_style'     => 'rounded',
+			'corner_style'     => 'square',
+			'bubble_style'     => 'match',
 			'mobile_display'   => 'fullscreen',
 			'launcher_size'    => 64,
 			'z_index'          => 99997,
@@ -280,7 +280,22 @@ class BAC_Settings {
 	 */
 	public static function get( $key = null, $default = null ) {
 		if ( null === self::$raw ) {
-			self::$raw = wp_parse_args( (array) get_option( BAC_OPTION, array() ), self::defaults() );
+			$saved = (array) get_option( BAC_OPTION, array() );
+
+			/*
+			 * Square corners became the default in 2.1.1. A site that saved
+			 * its settings before the corner options existed never stored a
+			 * choice, and must keep the rounded look it has always had rather
+			 * than change shape on update.
+			 */
+			if ( ! empty( $saved ) ) {
+				$saved += array(
+					'corner_style' => 'rounded',
+					'bubble_style' => 'rounded',
+				);
+			}
+
+			self::$raw = wp_parse_args( $saved, self::defaults() );
 		}
 
 		/**
@@ -646,11 +661,11 @@ class BAC_Settings {
 		$theme                = isset( $in['theme'] ) ? sanitize_key( $in['theme'] ) : 'auto';
 		$out['theme']         = in_array( $theme, array( 'auto', 'light', 'dark' ), true ) ? $theme : 'auto';
 
-		$corner               = isset( $in['corner_style'] ) ? sanitize_key( $in['corner_style'] ) : 'rounded';
-		$out['corner_style']  = array_key_exists( $corner, self::corner_styles() ) ? $corner : 'rounded';
+		$corner               = isset( $in['corner_style'] ) ? sanitize_key( $in['corner_style'] ) : 'square';
+		$out['corner_style']  = array_key_exists( $corner, self::corner_styles() ) ? $corner : 'square';
 
-		$bubble               = isset( $in['bubble_style'] ) ? sanitize_key( $in['bubble_style'] ) : 'rounded';
-		$out['bubble_style']  = array_key_exists( $bubble, self::bubble_styles() ) ? $bubble : 'rounded';
+		$bubble               = isset( $in['bubble_style'] ) ? sanitize_key( $in['bubble_style'] ) : 'match';
+		$out['bubble_style']  = array_key_exists( $bubble, self::bubble_styles() ) ? $bubble : 'match';
 
 		$mobile                 = isset( $in['mobile_display'] ) ? sanitize_key( $in['mobile_display'] ) : 'fullscreen';
 		$out['mobile_display']  = in_array( $mobile, array( 'fullscreen', 'panel' ), true ) ? $mobile : 'fullscreen';
@@ -689,14 +704,15 @@ class BAC_Settings {
 	 *
 	 * Squaring the chat window is a common brand choice; squaring the speech
 	 * bubbles inside it rarely is, so the two are controlled independently and
-	 * bubbles stay rounded by default whatever the window does.
+	 * bubbles follow the window by default (square on a new install) but can be
+	 * set apart from it.
 	 *
 	 * @return array
 	 */
 	public static function bubble_styles() {
 		return array(
 			'rounded' => array(
-				'label'  => __( 'Rounded (recommended)', 'beaver-ai-chat' ),
+				'label'  => __( 'Rounded', 'beaver-ai-chat' ),
 				'radius' => '16px',
 				'tail'   => '5px',
 			),
@@ -711,7 +727,7 @@ class BAC_Settings {
 				'tail'   => '0px',
 			),
 			'match'   => array(
-				'label'  => __( 'Match the chat window', 'beaver-ai-chat' ),
+				'label'  => __( 'Match the chat window (default)', 'beaver-ai-chat' ),
 				'radius' => '',
 				'tail'   => '',
 			),
@@ -767,7 +783,7 @@ class BAC_Settings {
 				'pillish'  => '999px',
 			),
 			'rounded' => array(
-				'label'    => __( 'Rounded (recommended)', 'beaver-ai-chat' ),
+				'label'    => __( 'Rounded', 'beaver-ai-chat' ),
 				'panel'    => '20px',
 				'bubble'   => '16px',
 				'control'  => '14px',
@@ -783,7 +799,7 @@ class BAC_Settings {
 				'pillish'  => '6px',
 			),
 			'square'  => array(
-				'label'    => __( 'Square - no rounded corners', 'beaver-ai-chat' ),
+				'label'    => __( 'Square - no rounded corners (default)', 'beaver-ai-chat' ),
 				'panel'    => '0px',
 				'bubble'   => '0px',
 				'control'  => '0px',
