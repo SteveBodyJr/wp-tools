@@ -1,0 +1,11 @@
+/* Inside the page, editor only. The outline and the section buttons live in a shadow root (frame.js). */
+[data-bp-t], [data-bp-html] { cursor: text; border-radius: 2px; -webkit-user-select: text; user-select: text; }
+/* An outline, not a shadow: a heading of several lines gets one frame around it, not one for each line. */
+[data-bp-t]:hover, [data-bp-html]:hover { outline: 2px solid rgba(34, 113, 177, .5) !important; outline-offset: 2px; }
+[data-bp-t]:focus, [data-bp-html]:focus { outline: 2px solid #2271b1 !important; outline-offset: 2px; }
+[data-bp-n], [data-bp-p], [data-bp-photo] { cursor: pointer; }
+.bp-empty { margin: 0; padding: 72px 24px; text-align: center; font: 500 16px/1.5 system-ui, sans-serif; color: #50575e; background: #f6f7f7; border: 2px dashed #8c8f94; cursor: pointer; }
+/* Sections that fade in on scroll are simply there while editing. */
+[data-reveal], [data-aos], [data-animate], .reveal, .wow, .fade-in, .fade-up, .animate-on-scroll, .bp-shown { opacity: 1 !important; transform: none !important; visibility: visible !important; }
+/* A click must land where it was aimed: the page does not glide on its own. */
+html { scroll-behavior: auto !important; }
