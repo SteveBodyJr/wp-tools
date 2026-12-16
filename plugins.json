@@ -1,6 +1,6 @@
 {
     "schema": 1,
-    "updated": "2026-11-30T00:29:29+00:00",
+    "updated": "2026-12-16T17:53:59+00:00",
     "plugins": {
         "beaver-access": {
             "slug": "beaver-access",
@@ -109,6 +109,23 @@
             "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-image-optimizer",
             "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-image-optimizer-1.4.0/beaver-image-optimizer-1.4.0.zip",
             "sha256": "232152b1d01803d51af3789a6a610053d31444f9dc6c973454cdbe6be351ae4f"
+        },
+        "beaver-pages": {
+            "slug": "beaver-pages",
+            "name": "Beaver Pages",
+            "version": "0.4.0",
+            "description": "A light visual page editor for hand-coded sites. Click the words or photos of any page to change them, move or hide its sections, add new ones in the site's own look, make new pages. Pages without ch…",
+            "requires": "6.2",
+            "requires_php": "8.0",
+            "tested": "7.0",
+            "author": "Digital Beaver",
+            "homepage": "https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-pages",
+            "package": "https://github.com/SteveBodyJr/wp-tools/releases/download/beaver-pages-0.4.0/beaver-pages-0.4.0.zip",
+            "sha256": "ded33e7f91225f8f58b482207d8e90d127d16ca8b95cab6377a69375ea8d15c2",
+            "icons": {
+                "1x": "https://raw.githubusercontent.com/SteveBodyJr/wp-tools/main/beaver-pages/assets/icon-128x128.png",
+                "2x": "https://raw.githubusercontent.com/SteveBodyJr/wp-tools/main/beaver-pages/assets/icon-256x256.png"
+            }
         },
         "beaver-press": {
             "slug": "beaver-press",
