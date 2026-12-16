@@ -85,7 +85,7 @@ final class Beaver_Pages_Saved
             } elseif ($def['type'] === 'relationship' || $def['type'] === 'post_object') {
                 $data[$k] = array_values(array_filter(array_map($post, (array) $v)));
             } elseif ($def['type'] === 'repeater') {
-                $data[$k] = array_map(static fn($r) => self::walk((array) $def['sub'], (array) $r, $photo, $post), array_slice((array) $v, 0, 60));
+                $data[$k] = array_map(static fn($r) => self::walk((array) $def['sub'], (array) $r, $photo, $post), array_slice((array) $v, 0, Beaver_Pages_Engine::ROWS));
             }
         }
         return $data;
@@ -192,6 +192,25 @@ final class Beaver_Pages_Saved
         return $notes;
     }
 
+    /** An address inside the server's own network (cloud servers keep keys at 169.254.169.254). This site itself is fine. */
+    private static function inside(string $url): bool
+    {
+        $host = strtolower(trim((string) wp_parse_url($url, PHP_URL_HOST), '[]'));
+        if ($host === '') {
+            return ! str_starts_with($url, '/');
+        }
+        if ($host === strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST))) {
+            return false;
+        }
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (array) (gethostbynamel($host) ?: []);
+        foreach ($ips as $ip) {
+            if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                return true;
+            }
+        }
+        return ! $ips;
+    }
+
     /** A photo of the other site in this site's library (0 = it did not work). */
     private static function photo(array $p): int
     {
@@ -210,8 +229,21 @@ final class Beaver_Pages_Saved
         foreach (['file', 'media', 'image'] as $f) {
             require_once ABSPATH . 'wp-admin/includes/' . $f . '.php';
         }
-        // WordPress's own loader: only image files, and never from addresses inside the server's network.
-        $id = media_sideload_image($url, 0, sanitize_text_field($s('title')), 'id');
+        if (self::inside($url)) {
+            return 0;
+        }
+        // WordPress's own loader: only image files. It lets some inside addresses through, also after a redirect.
+        $stop = static function ($to): void {
+            if (is_string($to) && self::inside($to)) {
+                throw new \WpOrg\Requests\Exception('This address is inside the server.', 'beaver_pages_inside');
+            }
+        };
+        add_action('requests-requests.before_redirect', $stop);
+        try {
+            $id = media_sideload_image($url, 0, sanitize_text_field($s('title')), 'id');
+        } finally {
+            remove_action('requests-requests.before_redirect', $stop);
+        }
         if (is_wp_error($id) || ! wp_attachment_is_image((int) $id)) {
             return 0;
         }

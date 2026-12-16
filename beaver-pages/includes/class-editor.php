@@ -132,10 +132,9 @@ final class Beaver_Pages_Editor
                 return Beaver_Pages_Page::render($html, $id, $saved);
             }
             $draft = Beaver_Pages_Store::draft($id);
-            $state = $draft['state'] ?? [];
-            $out   = Beaver_Pages_Page::render($html, $id, Beaver_Pages_Page::merge($saved, $state), empty($_GET['view']), (array) ($state['f'] ?? []));
-            if (! $draft && empty($_GET['view']) && Beaver_Pages_Page::$seen) {
-                Beaver_Pages_Store::tidy($id, Beaver_Pages_Page::$seen);
+            $out   = Beaver_Pages_Page::render($html, $id, $saved, empty($_GET['view']), $draft['state'] ?? []);
+            if (empty($_GET['view']) && Beaver_Pages_Page::$seen) {
+                Beaver_Pages_Store::tidy($id, Beaver_Pages_Page::$seen, Beaver_Pages_Page::$now, (bool) $draft);
             }
             return $out;
         } catch (Throwable $e) {
@@ -235,6 +234,8 @@ final class Beaver_Pages_Editor
             'icons'      => ['known' => Beaver_Pages_Blocks::icons(), 'all' => self::src('icons.json')],
             'starters'   => self::starters(),
             'start'      => sanitize_key($_GET['start'] ?? ''),
+            'written'    => self::written($id, $draft),
+            'askTo'      => Beaver_Pages_Ask::engine() ? '' : (string) get_option('admin_email'),
             'content'    => Beaver_Pages_Store::content($id),
             'draft'      => $draft ? ['state' => $draft['state'], 'base' => (string) ($draft['base'] ?? ''), 'rev' => (string) ($draft['rev'] ?? '')] : null,
             'media'      => (object) Beaver_Pages_Store::media([$kept, $draft['state'] ?? []]),
@@ -251,6 +252,16 @@ final class Beaver_Pages_Editor
             'canPublish' => current_user_can($obj->cap->publish_posts),
             'lockedBy'   => $lock ? (string) (get_userdata($lock)->display_name ?? 'Somebody') : '',
         ], ['ui.js', 'look.js', 'editor.js']);
+    }
+
+    /** Words written in wp-admin on a page that has no sections yet: the editor puts them in a first section, or they would be lost. */
+    private static function written(int $id, ?array $draft): string
+    {
+        if ($draft || ! Beaver_Pages_Store::is_new_kind($id) || Beaver_Pages_Page::saved($id)['blocks'] || ! current_user_can(get_post_type_object(get_post_type($id))->cap->edit_posts)) {
+            return '';
+        }
+        $t = trim((string) preg_replace('/<!--\s*\/?wp:.*?-->/s', '', (string) get_post_field('post_content', $id, 'raw')));
+        return trim(wp_strip_all_tags($t)) === '' && ! preg_match('/<(img|iframe|video)\b|\[[a-z]/i', $t) ? '' : $t;
     }
 
     /** Photos for new sections: the site's own destinations, projects or articles. */

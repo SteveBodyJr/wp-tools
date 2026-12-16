@@ -14,6 +14,8 @@ if (! defined('ABSPATH')) {
 
 final class Beaver_Pages_Blocks
 {
+    /** Added sections on one page. More are refused with a message. */
+    private const MAX    = 200;
     private const LEVELS = ['' => 'Not set', '4' => 'Excellent', '3' => 'Very good', '2' => 'Good', '1' => 'Quiet'];
     private const ICONS  = [
         'check' => ['Tick', 'M5 12.5l4.5 4.5L19 7.5'],
@@ -124,7 +126,7 @@ final class Beaver_Pages_Blocks
                 'ask'   => ['type' => 'checkbox', 'label' => 'Also ask for', 'choices' => array_map(static fn($q) => str_replace(' (optional)', '', $q[0]), Beaver_Pages_Ask::extra())],
                 'send'  => $text('Words on the button'), 'small' => $text('Small line under the button (optional)'), 'thanks' => $area('What people see after sending'),
                 'whatsapp' => ['type' => 'text', 'label' => 'WhatsApp number (optional)', 'help' => 'With the country code, for example +255 7... Empty = no WhatsApp button.'], 'wa_text' => $text('Words on the WhatsApp button'),
-            ] + (Beaver_Pages_Ask::engine() ? [] : ['to' => ['type' => 'text', 'label' => 'Send enquiries to this email', 'help' => 'Empty = the email in WordPress, Settings. Every enquiry is also kept under Beaver Pages, Enquiries.']]),
+            ] + (Beaver_Pages_Ask::engine() ? [] : ['to' => ['type' => 'text', 'label' => 'Send enquiries to this email', 'help' => 'Empty = ' . get_option('admin_email') . ' (the email in WordPress, Settings). Every enquiry is also kept under Beaver Pages, Enquiries.']]),
                 'start' => ['title' => 'Plan your trip with us', 'intro' => 'Tell us your dates, the places you have in mind and who is coming.', 'image' => '@photo0', 'ask' => array_keys(Beaver_Pages_Ask::extra()), 'send' => 'Send my message', 'small' => 'We use your details only to answer you.', 'thanks' => 'Thank you. We have your message and will write back to you.', 'whatsapp' => '@whatsapp', 'wa_text' => 'Write on WhatsApp']],
 
             'facts' => ['label' => 'Key facts', 'group' => 'Trips', 'sub' => $bg + ['items' => $list('Facts', 'Add fact', 6, ['icon' => $icon, 'label' => $text('Name'), 'value' => $text('Fact')])],
@@ -224,7 +226,10 @@ final class Beaver_Pages_Blocks
     {
         $out  = [];
         $seen = [];
-        foreach (array_slice($blocks, 0, 60) as $b) {
+        if (count($blocks) > self::MAX) {
+            Beaver_Pages_Store::$cut = 'A page can hold ' . self::MAX . ' added sections; here are ' . count($blocks) . '. Nothing was saved. Delete some first, or make a second page.';
+        }
+        foreach (array_slice($blocks, 0, self::MAX) as $b) {
             $uid  = is_array($b) ? (string) preg_replace('/[^A-Za-z0-9_-]/', '', is_scalar($b['uid'] ?? null) ? (string) $b['uid'] : '') : '';
             $type = self::types()[is_array($b) && is_scalar($b['type'] ?? null) ? (string) $b['type'] : ''] ?? null;
             if ($uid === '' || isset($seen[$uid]) || ! $type) {

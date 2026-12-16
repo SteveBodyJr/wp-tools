@@ -111,7 +111,8 @@
       keys = [p.head].concat(p.rest);
     } else {
       const coded = obj(P && P.x)[p.head], o = (S.x[p.head] || obj(C.x)[p.head] || { o: coded && typeof coded === 'object' ? coded.title : String(coded === undefined ? '' : coded) }).o;
-      S.x = Object.assign({}, S.x, { [p.head]: { o, v: copy(get('x:' + p.head)) } });
+      const c = obj(P && P.ctx)[p.head]; // what stands around these words, to find them again
+      S.x = Object.assign({}, S.x, { [p.head]: Object.assign({ o, v: copy(get('x:' + p.head)) }, c ? { c } : {}) });
       root = S.x[p.head];
       keys = ['v'].concat(p.rest);
     }
@@ -123,12 +124,14 @@
   const changed = () => Object.keys(S.f).length + Object.keys(S.x).length > 0 || S.layout !== null || S.blocks !== null;
 
   let saved = JSON.stringify(S), busy = null, timer = 0, failed = '';
+  /** What is sent: the changes, and what is in each section now (class-page.php, rekey). */
+  const pack = () => Object.assign({}, S, { secs: P ? obj(P.secs) : obj(M.draft && M.draft.state.secs) });
   const flush = async () => {
     clearTimeout(timer);
     while (JSON.stringify(S) !== saved || busy) {
       if (busy) { await busy; continue; }
       const now = JSON.stringify(S);
-      busy = call(M.id + '/draft', { state: S, base, rev, tab: tabId, force: over }).then((r) => { saved = now; failed = ''; over = false; rev = r.rev; M.frame = r.frame; M.view = r.view; }, (e) => {
+      busy = call(M.id + '/draft', { state: pack(), base, rev, tab: tabId, force: over }).then((r) => { saved = now; failed = ''; over = false; rev = r.rev; M.frame = r.frame; M.view = r.view; }, (e) => {
         failed = e.message;
         if (e.code === 'newer') clash(e.message, () => { over = true; later(); });
         else if (!e.status || e.status === 503) { clearTimeout(timer); timer = setTimeout(() => flush().catch(() => {}), 10000); } // no connection: tried again by itself
@@ -165,9 +168,12 @@
     stage.dataset.device = device;
   };
   new ResizeObserver(fit).observe(canvas);
-  const takePage = (p) => {
+  const takePage = (p, fresh) => {
     const was = P && JSON.stringify([P.sections, P.x]);
     P = p;
+    // The theme moved sections since these changes were made: the server found them again under other keys.
+    if (P.was) { C.x = obj(P.was.x); C.layout = P.was.layout; }
+    if (P.mine && fresh) { S.x = obj(P.mine.x); S.layout = P.mine.layout; undo.length = redo.length = 0; }
     P.sections.forEach((s) => s.fields.forEach((f) => { if (f.type === 'image') media['x:' + f.name] = obj(P.media)[f.name]; }));
     if (JSON.stringify([P.sections, P.x]) === was) return;
     settle();
@@ -189,7 +195,7 @@
       frame = next;
       next.classList.remove('bp-next');
       if (old) old.remove();
-      takePage(win.BP_PAGE);
+      takePage(win.BP_PAGE, JSON.stringify(S) === now);
       F().select(current, wantScroll, true);
       wantScroll = false;
       if (!old) ready();
@@ -330,7 +336,7 @@
       place ? h('p', { class: 'bp-place' }, h('span', {}, 'It goes ' + (place[1] ? 'below ' : 'above ') + (place[0] ? labelOf(place[0]) : 'the page') + '.'), ib('close', 'Choose another place', () => { place = null; left(); }))
         : h('p', { class: 'bp-note' }, 'Drag one onto the page, or click it' + (current ? ' to add it below the selected section.' : ' to add it at the end.')),
       M.saved.length ? group('Saved sections', h('div', { class: 'bp-tiles' }, M.saved.map((s) => h('div', { class: 'bp-kept' }, tile({ name: s.type, label: s.name, data: s.data }),
-        M.canSave ? ib('close', 'Remove ' + s.name + ' from the saved sections', () => confirmBox('Remove this saved section?', ' + s.name +  goes from this list. Pages that use it keep it.', 'Remove', async () => { try { M.saved = (await call('saved', { remove: s.id })).saved; left(); } catch (e) { toast(e.message); } }, true)) : null)))) : null,
+        M.canSave ? ib('close', 'Remove ' + s.name + ' from the saved sections', () => confirmBox('Remove this saved section?', '"' + s.name + '" goes from this list. Pages that use it keep it.', 'Remove', async () => { try { M.saved = (await call('saved', { remove: s.id })).saved; left(); } catch (e) { toast(e.message); } }, true)) : null)))) : null,
       ...names.map((g) => group(g, h('div', { class: 'bp-tiles' }, M.types.filter((t) => t.group === g).map(tile)))),
       h('button', { type: 'button', class: 'bp-b bp-b--wide bp-paste', onclick: pasteBox }, icon('paste'), 'Paste from another site'),
       hidden.length ? group('Hidden on this page', h('ul', { class: 'bp-list' }, hidden.map((k) => row(k, false)))) : null,
@@ -826,21 +832,33 @@
   };
   let working = false;
   const takeContent = (c) => { C = c; Object.assign(media, obj(c.media)); Object.assign(posts, obj(c.posts)); S = tidy(null); saved = JSON.stringify(S); base = C.modified; rev = ''; undo.length = redo.length = 0; failed = ''; };
-  const publish = async (force) => {
+  /** said = what the person already answered: {words, mail, name: rename the page too?}. */
+  const publish = async (force, said) => {
     if (F()) F().blur();
+    said = said || {};
+    const go_on = (more, f) => publish(f === undefined ? force : f, Object.assign({}, said, more));
     const now = shown(), rest = blocks().filter((b) => now.includes('add:' + b.uid) && left_over(b));
-    if (rest.length && force === undefined) return confirmBox('Example words are still there', 'These sections still hold example words: ' + rest.map((b) => labelOf('add:' + b.uid)).join(', ') + '. Visitors would see them.', 'Publish anyway', () => publish(false), true);
+    if (rest.length && !said.words) return confirmBox('Example words are still there', 'These sections still hold example words: ' + rest.map((b) => labelOf('add:' + b.uid)).join(', ') + '. Visitors would see them.', 'Publish anyway', () => go_on({ words: true }), true);
+    const old = C.blocks.map((b) => b.uid + '|' + (b.data.to || '')), forms = M.askTo ? blocks().filter((b) => b.type === 'ask' && now.includes('add:' + b.uid) && !old.includes(b.uid + '|' + (b.data.to || '')) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.data.to || '')) : [];
+    if (forms.length && !said.mail) return confirmBox('Where do the messages go?', (forms[0].data.to ? '"' + forms[0].data.to + '" is not an email address, so messages' : 'Messages') + ' from the enquiry form will go to ' + M.askTo + ', the email in WordPress, Settings. For another one, press Cancel, select the form and fill in "Send enquiries to this email".', 'Yes, publish', () => go_on({ mail: true }));
+    const main = P && P.name && S.x[P.name], called = main && typeof main.v === 'string' && main.v.trim();
+    if (called && called !== C.title && !same(called, (obj(C.x)[P.name] || {}).v) && said.name === undefined) {
+      const answer = (v) => { close(); go_on({ name: v }); };
+      const close = dialog('Rename the page too?', [h('p', {}, 'You changed the main heading to "' + called + '". The page itself is called "' + C.title + '". That name is used in menus, cards, links on other pages and in Google.'),
+        h('div', { class: 'bp-dlg__f' }, bt('Rename the page too', '', () => answer(true)), bt('Only this heading', 'bp-b--main', () => answer(false)))]);
+      return;
+    }
     working = true; bar();
     try {
       await flush();
-      const r = await call(M.id + '/publish', { state: S, base, rev, tab: tabId, force: !!force, alive: P ? Object.keys(obj(P.x)) : null });
+      const r = await call(M.id + '/publish', { state: pack(), base, rev, tab: tabId, force: !!force, alive: P ? Object.keys(obj(P.x)) : null, own: P ? P.own : [], name: said.name ? P.name : '' });
       takeContent(r.content);
       reload(); left(); panel();
       toast(C.status === 'private' ? 'Saved. This page is private: only your team sees it.' : C.status === 'future' ? 'Saved. The page goes on the site on its planned date.' : 'Published. It is live on ' + M.site + '.', ['View page', () => go(C.live)]);
       if (r.check && r.check.length) dialog('Please check the words', [h('p', {}, 'It is published. The text contains: ' + r.check.join(', ') + '. Keep such words only if they are true and you can show it.')]);
     } catch (e) {
-      if (e.code === 'changed') confirmBox('This page was changed somewhere else', 'Somebody saved this page after you started. Publishing keeps your version of the parts you changed and leaves the rest as it is now.', 'Publish mine', () => publish(true));
-      else if (e.code === 'newer') clash(e.message, () => publish(true));
+      if (e.code === 'changed') confirmBox('This page was changed somewhere else', 'Somebody saved this page after you started. Publishing keeps your version of the parts you changed and leaves the rest as it is now.', 'Publish mine', () => go_on({}, true));
+      else if (e.code === 'newer') clash(e.message, () => go_on({}, true));
       else toast(e.message);
     }
     working = false; bar();
@@ -881,6 +899,10 @@
     if (M.start) {
       window.history.replaceState(null, '', window.location.href.replace(/&start=[^&]*/, ''));
       if (M.ours && !changed()) startWith(M.start);
+    }
+    if (M.written && !changed() && !blocks().length) { // words typed in wp-admin before: a section, so they stay on the page
+      addSection('free', '', 1, Object.assign(copy(types.free.start), { title: '', intro: '', text: M.written }));
+      toast('The text you wrote in WordPress is now a section here.');
     }
     if (!Object.keys(obj(M.look)).length) measure(false);
   };

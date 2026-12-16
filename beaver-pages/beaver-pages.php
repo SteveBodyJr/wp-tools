@@ -3,7 +3,7 @@
  * Plugin Name: Beaver Pages
  * Plugin URI: https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-pages
  * Description: A light visual page editor for hand-coded sites. Click the words or photos of any page to change them, move or hide its sections, add new ones in the site's own look, make new pages. Pages without changes cost visitors nothing.
- * Version: 0.4.0
+ * Version: 0.4.1
  * Requires at least: 6.2
  * Requires PHP: 8.0
  * Author: Digital Beaver

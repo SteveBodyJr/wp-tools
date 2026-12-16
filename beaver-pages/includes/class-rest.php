@@ -32,7 +32,18 @@ final class Beaver_Pages_Rest
     /** A request that lost its content on the way (too big for the server, a firewall) must not count as "no changes". */
     private static function whole(WP_REST_Request $r): ?WP_Error
     {
-        return is_array($r['state']) ? null : new WP_Error('lost', 'The server did not receive your changes. The page may be too big for this server.', ['status' => 400]);
+        if (! is_array($r['state'])) {
+            return new WP_Error('lost', 'The server did not receive your changes. The page may be too big for this server.', ['status' => 400]);
+        }
+        Beaver_Pages_Store::$cut = '';
+        Beaver_Pages_Store::clean((int) $r['id'], $r['state']);
+        return Beaver_Pages_Store::$cut === '' ? null : new WP_Error('many', Beaver_Pages_Store::$cut, ['status' => 400]);
+    }
+
+    /** A list of keys from the request. */
+    private static function l(WP_REST_Request $r, string $k): ?array
+    {
+        return is_array($r[$k]) ? array_map('strval', array_filter($r[$k], 'is_scalar')) : null;
     }
 
     private static function newer(WP_REST_Request $r): ?WP_Error
@@ -81,7 +92,7 @@ final class Beaver_Pages_Rest
             return new WP_Error('empty', 'There is nothing to publish.', ['status' => 400]);
         }
         $check = Beaver_Pages_Engine::check([$state['f'], array_column($state['x'], 'v'), $state['blocks']]);
-        if (! Beaver_Pages_Store::publish($id, $state, is_array($r['alive']) ? array_map('strval', array_filter($r['alive'], 'is_scalar')) : null)) {
+        if (! Beaver_Pages_Store::publish($id, $state, self::l($r, 'alive'), self::l($r, 'own') ?? [], self::s($r, 'name'))) {
             return new WP_Error('store', 'The database did not take these changes, so nothing was published. Your draft is still here.', ['status' => 500]);
         }
         return ['content' => Beaver_Pages_Store::content($id), 'check' => $check];

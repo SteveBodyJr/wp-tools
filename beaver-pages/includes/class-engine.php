@@ -11,6 +11,8 @@ if (! defined('ABSPATH')) {
 
 final class Beaver_Pages_Engine
 {
+    /** Rows of a list without a limit of its own. */
+    public const ROWS   = 300;
     private const LINKS = ['http', 'https', 'mailto', 'tel', 'sms', 'whatsapp', 'viber', 'skype', 'tg', 'geo'];
 
     /** Function prefix of the site's engine ('' = none). Every site renamed it: bes_, msf_, ry_, attf_, akf_... */
@@ -218,7 +220,12 @@ final class Beaver_Pages_Engine
         switch ($def['type'] ?? 'text') {
             case 'repeater':
                 $rows = [];
-                foreach (array_slice(is_array($v) ? array_values($v) : [], 0, (int) ($def['max'] ?? 0) ?: 60) as $row) {
+                $v    = is_array($v) ? array_values($v) : [];
+                $max  = (int) ($def['max'] ?? 0) ?: self::ROWS;
+                if (count($v) > $max) {
+                    Beaver_Pages_Store::$cut = 'The list "' . wp_strip_all_tags((string) ($def['label'] ?? 'Items')) . '" can hold ' . $max . ' lines; here are ' . count($v) . '. Nothing was saved. Remove some first.';
+                }
+                foreach (array_slice($v, 0, $max) as $row) {
                     $out = [];
                     foreach ((array) ($def['sub'] ?? []) as $s => $sdef) {
                         $out[$s] = self::clean_value($sdef, is_array($row) ? ($row[$s] ?? null) : null);

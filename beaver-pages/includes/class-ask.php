@@ -91,6 +91,10 @@ final class Beaver_Pages_Ask
         if (! $page || ! is_post_type_viewable($page->post_type) || ($page->post_status !== 'publish' && ! current_user_can('read_post', $page->ID)) || post_password_required($page)) {
             self::stop('This form is not on the site any more. Please go back and use the contact page.', 404);
         }
+        $form = self::find($page, $uid);
+        if ($form === null) { // only forms that are really on a page are answered
+            self::stop('This form is not on the site any more. Please go back and use the contact page.', 404);
+        }
         $back = (string) strtok((string) wp_validate_redirect((string) wp_get_raw_referer() ?: (string) get_permalink($page), (string) get_permalink($page)), '#');
         $done = static function () use ($back, $uid): void {
             wp_safe_redirect($back . '#bp-sent-' . $uid, 303);
@@ -120,24 +124,54 @@ final class Beaver_Pages_Ask
         $ip    = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
         $same  = 'bp_ask_' . md5(wp_json_encode($a) . $page->ID . $ip);
         $count = 'bp_asks_' . md5($ip . wp_salt('nonce'));
-        if (get_transient($same)) {
-            $done(); // pressed twice
+        // One after another, so that many at the same moment are counted too.
+        $may = Beaver_Pages_Store::alone('ask' . substr(md5($ip), 0, 8), static function () use ($same, $count): string {
+            if (get_transient($same)) {
+                return 'twice';
+            }
+            $n = (int) get_transient($count);
+            if ($n >= 20) {
+                return 'many';
+            }
+            set_transient($count, $n + 1, 10 * MINUTE_IN_SECONDS);
+            set_transient($same, 1, 10 * MINUTE_IN_SECONDS); // before the emails, which can take seconds
+            return 'yes';
+        });
+        if ($may === 'twice') {
+            $done();
         }
-        $n = (int) get_transient($count);
-        if ($n >= 20) {
+        if ($may !== 'yes') {
             self::stop('Too many messages came from your connection. Please try again in ten minutes.', 429);
         }
-        set_transient($count, $n + 1, 10 * MINUTE_IN_SECONDS);
-        set_transient($same, 1, 10 * MINUTE_IN_SECONDS); // before the emails, which can take seconds
-        if (! self::keep($a, $page, $uid)) {
+        if (! self::keep($a, $page, is_string($form['to'] ?? null) ? sanitize_email($form['to']) : '')) {
             delete_transient($same);
             self::stop('Your message could not be sent just now. Please go back and try again, or write to us in another way. What you typed is still there.', 500);
         }
         $done();
     }
 
+    /** Settings of this form on this page (null = it is not there, or hidden). People who edit the page may try it in a draft. */
+    private static function find(WP_Post $page, string $uid): ?array
+    {
+        $saved = Beaver_Pages_Page::saved($page->ID);
+        $tries = [$saved];
+        if ($uid !== '' && current_user_can('edit_post', $page->ID)) {
+            $draft   = Beaver_Pages_Store::draft($page->ID);
+            $tries[] = $draft ? Beaver_Pages_Page::merge($saved, $draft['state']) : $saved;
+        }
+        foreach ($tries as $p) {
+            $hidden = array_column(array_filter($p['layout'] ?? [], static fn($r) => empty($r[1])), 0);
+            foreach ($p['blocks'] as $b) {
+                if ((string) $b['uid'] === $uid && ($b['type'] === 'ask' || isset(Beaver_Pages_Blocks::types()[$b['type']]['render'])) && ! in_array('add:' . $uid, $hidden, true)) {
+                    return $b['data'];
+                }
+            }
+        }
+        return null;
+    }
+
     /** Stored and mailed. False only when both failed: an enquiry is never lost quietly. */
-    private static function keep(array $a, WP_Post $page, string $uid): bool
+    private static function keep(array $a, WP_Post $page, string $to): bool
     {
         $title  = html_entity_decode(get_the_title($page), ENT_QUOTES, 'UTF-8');
         $fields = ['Page' => $title, 'Full name' => $a['who'], 'Email' => $a['email'], 'Phone / WhatsApp' => $a['phone'], 'Travel date' => $a['date'], 'Adults' => $a['people'] ? (string) $a['people'] : '', 'Message' => $a['message'], 'Page address' => (string) get_permalink($page)];
@@ -172,10 +206,6 @@ final class Beaver_Pages_Ask
         $text = implode("\n", $lines);
         self::register();
         $id = wp_insert_post(wp_slash(['post_type' => self::TYPE, 'post_status' => 'private', 'post_title' => $a['who'] . ', ' . $title, 'post_content' => esc_html($text)]));
-        $to = '';
-        foreach (Beaver_Pages_Page::saved($page->ID)['blocks'] as $b) {
-            $to = (string) $b['uid'] === $uid && $b['type'] === 'ask' && is_string($b['data']['to'] ?? null) ? sanitize_email($b['data']['to']) : $to;
-        }
         $sent = wp_mail(is_email($to) ? $to : (string) get_option('admin_email'), 'New enquiry from ' . $a['who'] . ': ' . $title, $text, ['Reply-To: ' . str_replace(['<', '>', '"', ',', ';'], '', $a['who']) . ' <' . $a['email'] . '>']);
         return $id || $sent;
     }

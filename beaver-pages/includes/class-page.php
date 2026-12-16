@@ -7,8 +7,10 @@
  *   x:      text, photo and link changes that have no field of their own: key => ['o' => the coded words, 'v' => new value]
  *   layout: [[section key | 'add:' . uid, shown], ...]
  *   blocks: sections of this plugin: [['uid', 'type', 'data'], ...] (class-blocks.php)
+ *   secs:   section key => what was in it (prints()), to find the same section again after a theme update
  * A key holds a fingerprint of the coded words: when the theme's words change later, the old change simply stops
- * applying and the new words show.
+ * applying and the new words show. Sections of one kind, and equal words in one section, are told apart by a number
+ * in the key ("card-2", "...~2"). That number is only their place, so rekey() looks at what is in and around them.
  */
 
 if (! defined('ABSPATH')) {
@@ -21,7 +23,12 @@ final class Beaver_Pages_Page
     public const TEMPLATE = 'beaver-pages';
     /** Keys of everything on the last page shown in the editor. */
     public static array $seen = [];
-    public const BLANK    = ['x' => [], 'layout' => null, 'blocks' => []];
+    /** The same page: [prints(), around()]. */
+    public static array $now = [[], []];
+    public const BLANK    = ['x' => [], 'layout' => null, 'blocks' => [], 'secs' => []];
+    /** More than this is refused with a message (Beaver_Pages_Store::$cut), never cut off quietly. */
+    private const MAX_WORDS = 3000;
+    private const MAX_ROWS  = 600;
 
     public static function saved(int $post_id): array
     {
@@ -33,6 +40,7 @@ final class Beaver_Pages_Page
             'x'      => Beaver_Pages_Head::current(array_filter($l($d['x'] ?? null), static fn($x) => array_key_exists('v', $x) && is_scalar($x['o'] ?? '')), $post_id),
             'layout' => is_array($d['layout'] ?? null) ? array_values(array_filter($l($d['layout']), static fn($r) => is_scalar($r[0] ?? null))) : null,
             'blocks' => array_values(array_filter($l($d['blocks'] ?? null), static fn($b) => is_scalar($b['uid'] ?? null) && is_scalar($b['type'] ?? null) && is_array($b['data'] ?? null))),
+            'secs'   => self::clean_secs($d['secs'] ?? null),
         ];
     }
 
@@ -52,10 +60,10 @@ final class Beaver_Pages_Page
         return (string) preg_replace('/(-\d+x\d+|-scaled)?\.\w+$/', '', basename((string) strtok($url, '?')));
     }
 
-    /** A steady name for a section: its id, label or first own class. */
+    /** A steady name for every section: its id, label or first own class. Returns [keys, names without the number]. */
     private static function keys(Beaver_Pages_Html $doc, array $secs): array
     {
-        $keys = $seen = [];
+        $keys = $seen = $names = [];
         foreach ($secs as $n) {
             $name = $doc->attr($n, 'id');
             $name = $name !== '' && ! preg_match('/\d{3,}/', $name) ? $name : $doc->attr($n, 'aria-labelledby');
@@ -65,9 +73,199 @@ final class Beaver_Pages_Page
             }
             $name   = trim((string) preg_replace('/[^a-z0-9_-]+/', '-', strtolower($name)), '-') ?: 'part';
             $i      = $seen[$name] = ($seen[$name] ?? 0) + 1;
-            $keys[] = $name . ($i > 1 ? '-' . $i : '');
+            $keys[]  = $name . ($i > 1 ? '-' . $i : '');
+            $names[] = $name;
         }
-        return $keys;
+        return [$keys, $names];
+    }
+
+    /* ---------------------------------------------------------------- *
+     * The same section, the same words, after the theme changed
+     * ---------------------------------------------------------------- */
+
+    /** The words of an item, or the file name of its photo. */
+    private static function says(array $it): string
+    {
+        return is_array($it['now']) ? $it['now']['title'] : ($it['kind'] === 'text' ? $it['now'] : self::file($it['now']));
+    }
+
+    /** What is in each section: key => "name|fingerprints of its first words and photos". */
+    private static function prints(array $keys, array $names, array $items): array
+    {
+        $in = array_fill(0, count($keys), []);
+        foreach ($items as $it) {
+            if (count($in[$it['sec']]) < 16) {
+                $in[$it['sec']][substr(md5(self::says($it)), 0, 6)] = true;
+            }
+        }
+        $out = [];
+        foreach ($keys as $i => $k) {
+            $out[$k] = $names[$i] . '|' . implode('.', array_map('strval', array_keys($in[$i])));
+        }
+        return $out;
+    }
+
+    /** The words before and after each item, and how many equal ones its section has: item key => "before.after.number". */
+    private static function around(array $items): array
+    {
+        $base = static fn(string $k): string => (string) preg_replace('/(~[tai][0-9a-f]{9})~\d+$/', '$1', $k);
+        usort($items, static fn($a, $b) => $a['sec'] <=> $b['sec'] ?: $a['at'] <=> $b['at']);
+        $n    = array_count_values(array_map(static fn($it) => $base($it['key']), $items));
+        $near = static function (int $i, int $step) use ($items, $base): string {
+            $me = $base($items[$i]['key']);
+            for ($j = $i + $step, $left = 12; $left > 0 && isset($items[$j]) && $items[$j]['sec'] === $items[$i]['sec']; $j += $step, $left--) {
+                if (in_array($items[$j]['kind'], ['text', 'link'], true) && $base($items[$j]['key']) !== $me) {
+                    return substr(md5(self::says($items[$j])), 0, 6);
+                }
+            }
+            return '';
+        };
+        $out = [];
+        foreach ($items as $i => $it) {
+            $out[$it['key']] = $near($i, -1) . '.' . $near($i, 1) . '.' . $n[$base($it['key'])];
+        }
+        return $out;
+    }
+
+    /** Which section of now is which of before: old key => new key ('' = it is gone). Only sections of one kind can swap. */
+    private static function same(array $was, array $now): array
+    {
+        $kinds = static function (array $l): array {
+            $out = [];
+            foreach ($l as $k => $p) {
+                [$name, $in] = explode('|', $p, 2) + ['', ''];
+                $out[$name][(string) $k] = $in === '' ? [] : explode('.', $in);
+            }
+            // Words that stand in several of them ("Read more") say nothing.
+            foreach ($out as $name => $secs) {
+                $n = array_count_values(array_merge(...array_values($secs)));
+                foreach ($secs as $k => $in) {
+                    $out[$name][$k] = array_filter($in, static fn($h) => $n[$h] === 1);
+                }
+            }
+            return $out;
+        };
+        $now = $kinds($now);
+        $map = [];
+        foreach ($kinds($was) as $name => $a) {
+            $b   = $now[$name] ?? [];
+            $one = count($a) === count($b);
+            if ($one && count($a) === 1) {
+                $map[array_key_first($a)] = (string) array_key_first($b);
+                continue;
+            }
+            $pairs = [];
+            foreach ($a as $k => $in) {
+                foreach ($b as $l => $on) {
+                    $hits = count(array_intersect($in, $on));
+                    if ($hits) {
+                        $pairs[] = [$hits, $k === $l ? 1 : 0, (string) $k, (string) $l];
+                    }
+                }
+            }
+            usort($pairs, static fn($x, $y) => $y[0] <=> $x[0] ?: $y[1] <=> $x[1]);
+            $free = $b;
+            foreach ($pairs as [, , $k, $l]) {
+                if (! isset($map[$k]) && isset($free[$l])) {
+                    $map[$k] = $l;
+                    unset($free[$l]);
+                }
+            }
+            foreach ($a as $k => $in) { // all its words are new, or it has none of its own
+                $k = (string) $k;
+                if (isset($map[$k])) {
+                    continue;
+                }
+                $l = $one ? (string) array_key_first($free) : (! $in && isset($free[$k]) ? $k : '');
+                $map[$k] = $l;
+                unset($free[$l]);
+            }
+        }
+        return $map;
+    }
+
+    /**
+     * Saved changes with the keys the page has now. $now = prints(), $ctx = around(). What cannot be told apart any more
+     * stops applying: a change that is gone can be made again, one that lands on the wrong card is not noticed.
+     */
+    public static function rekey(array $page, array $now, array $ctx): array
+    {
+        $was = $page['secs'] ?? [];
+        $map = $was ? self::same($was, $now) : [];
+        if (is_array($page['layout'] ?? null)) {
+            $rows = [];
+            foreach ($page['layout'] as $r) {
+                $k = (string) $r[0];
+                $k = isset($map[$k]) ? ($map[$k] !== '' ? $map[$k] : (isset($now[$k]) ? null : $k)) : $k;
+                if ($k !== null) {
+                    $rows[] = [$k, ! empty($r[1])];
+                }
+            }
+            $page['layout'] = $rows;
+        }
+        $split  = static fn(string $k): array => preg_match('/^(.+~[tai][0-9a-f]{9})(?:~\d+)?$/', $k, $m) ? [$m[1], $k] : [$k, $k];
+        $groups = [];
+        foreach ($ctx as $k => $c) {
+            $groups[$split((string) $k)[0]][(string) $k] = explode('.', $c) + ['', '', ''];
+        }
+        $out = $taken = [];
+        foreach ($page['x'] ?? [] as $k => $x) {
+            $k = (string) $k;
+            if (str_starts_with($k, 'head~')) {
+                $out[$k] = $x;
+                continue;
+            }
+            [$sec, $rest] = explode('~', $k, 2) + ['', ''];
+            if (isset($map[$sec])) {
+                if ($map[$sec] === '') { // its section is gone; kept for when it comes back, unless another one has its name
+                    if (! isset($now[$sec])) {
+                        $out[$k] = $x;
+                    }
+                    continue;
+                }
+                $k = $map[$sec] . '~' . $rest;
+            }
+            $group = $groups[$split($k)[0]] ?? [];
+            if (! $group) { // not on the page now (words that change by themselves): kept
+                $out[$k] = $x;
+                continue;
+            }
+            if (! empty($x['c'])) {
+                [$a, $b, $n] = explode('.', (string) $x['c']) + ['', '', ''];
+                if (count($group) > 1 || (int) $n > 1) {
+                    $only = [array_count_values(array_column($group, 0)), array_count_values(array_column($group, 1))];
+                    $best = [0, 0, ''];
+                    foreach ($group as $g => [$p, $q]) {
+                        if (! isset($taken[$g])) {
+                            $hits = ($p !== '' && $p === $a && $only[0][$p] === 1 ? 1 : 0) + ($q !== '' && $q === $b && $only[1][$q] === 1 ? 1 : 0);
+                            $try  = [$hits, (string) $g === $k ? 1 : 0, (string) $g];
+                            $best = $try[0] > $best[0] || ($try[0] === $best[0] && $try[1] > $best[1]) ? $try : $best;
+                        }
+                    }
+                    if ($best[0] > 0) {
+                        $k = $best[2];
+                    } elseif ((int) $n !== count($group) || ! isset($group[$k])) {
+                        continue; // another number of them, and nothing around it is the same
+                    }
+                }
+            }
+            if (isset($ctx[$k])) {
+                $x['c']    = $ctx[$k];
+                $taken[$k] = true;
+            }
+            $out[$k] = $x;
+        }
+        $page['x'] = $out;
+        // Prints only where something refers to a coded section.
+        $use = [];
+        foreach ($page['layout'] ?? [] as $r) {
+            $use[$r[0]] = true;
+        }
+        foreach ($out as $k => $_) {
+            $use[explode('~', (string) $k, 2)[0]] = true;
+        }
+        $page['secs'] = array_intersect_key($now, $use) ? $now + array_intersect_key($was, $use) : array_intersect_key($was, $use);
+        return $page;
     }
 
     /** Final order: saved rows first; sections the list does not know stand next to their neighbour; new blocks last. */
@@ -248,9 +446,11 @@ final class Beaver_Pages_Page
      * Printing
      * ---------------------------------------------------------------- */
 
-    /** The page with the changes of $page on it. $edit: also the marks and the data the editor needs. */
-    public static function render(string $html, int $post_id, array $page, bool $edit = false, array $f = []): string
+    /** The page with the changes of $saved, and of $draft over them, on it. $edit: also the marks and the data the editor needs. */
+    public static function render(string $html, int $post_id, array $saved, bool $edit = false, array $draft = []): string
     {
+        $page = self::merge($saved, $draft);
+        $f    = (array) ($draft['f'] ?? []);
         [$html, $head] = $edit || isset($page['x'][Beaver_Pages_Head::TITLE]) || isset($page['x'][Beaver_Pages_Head::DESC]) ? Beaver_Pages_Head::apply($html, $page['x']) : [$html, []];
         $doc = new Beaver_Pages_Html($html);
         if (! $doc->ok()) {
@@ -260,15 +460,30 @@ final class Beaver_Pages_Page
         if (! $secs && $doc->el[0]['tag'] !== 'main') {
             return $html; // no place for sections found
         }
-        $keys  = self::keys($doc, $secs);
-        $items = $edit || $page['x'] ? self::items($doc, $secs, $keys) : [];
+        [$keys, $names] = self::keys($doc, $secs);
+        $items = $edit || $page['x'] || ($page['layout'] !== null && $keys) ? self::items($doc, $secs, $keys) : [];
+        $now   = $ctx = [];
+        if ($items) {
+            $now   = self::prints($keys, $names, $items);
+            $ctx   = self::around($items);
+            $old   = [$saved, $draft];
+            $saved = self::rekey($saved, $now, $ctx);
+            $draft = $draft ? self::rekey($draft, $now, $ctx) : [];
+            $page  = self::merge($saved, $draft);
+        }
         self::$seen = array_column($items, 'key');
+        self::$now  = [$now, $ctx];
         $cuts  = [];
+        $words = []; // changed words, for the data that Google reads
         foreach ($items as $i => $it) {
             $x = $page['x'][$it['key']] ?? null;
             if ($x !== null) {
                 $cuts = array_merge($cuts, self::change($doc, $it, $x['v'] ?? null));
                 $items[$i]['new'] = $x['v'] ?? null;
+                $new = is_array($x['v'] ?? null) ? ($x['v']['title'] ?? '') : ($x['v'] ?? '');
+                if (($it['kind'] === 'text' || $it['kind'] === 'link') && is_string($new) && $new !== '') {
+                    $words[self::says($it)] = $new;
+                }
             }
         }
         $data = $edit ? self::analyse($doc, $secs, $keys, $items, $post_id, $f, $cuts) : null;
@@ -320,11 +535,21 @@ final class Beaver_Pages_Page
             $end  = strripos($out, '</body>');
             $out  = $late === '' || $end === false ? $out . $late : substr($out, 0, $end) . $late . substr($out, $end);
         }
+        $out = Beaver_Pages_Head::questions($out, $words);
         if ($data === null) {
             return $out;
         }
         $data['layout'] = $rows;
         $data['x']      = $head + (array) $data['x'];
+        $data['secs']   = (object) $now;
+        $data['ctx']    = (object) array_intersect_key($ctx, $data['x']);
+        // Changes that have another key than when they were saved: the editor goes on with these.
+        $moved = static fn(array $a, array $b): bool => array_keys($a['x'] ?? []) !== array_keys($b['x'] ?? []) || ($a['layout'] ?? null) !== ($b['layout'] ?? null);
+        foreach (['was' => [$old[0] ?? $saved, $saved], 'mine' => [$old[1] ?? $draft, $draft]] as $k => [$a, $b]) {
+            if ($moved($a, $b)) {
+                $data[$k] = ['x' => (object) $b['x'], 'layout' => $b['layout'] ?? null];
+            }
+        }
         $tail = '<script>window.BP_PAGE=' . wp_json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) . ';</script><script src="' . esc_url(BEAVER_PAGES_URL . 'assets/frame.js?v=' . filemtime(BEAVER_PAGES_DIR . '/assets/frame.js')) . '"></script>';
         $end  = strripos($out, '</body>');
         return $end === false ? $out . $tail : substr($out, 0, $end) . $tail . substr($out, $end);
@@ -464,10 +689,19 @@ final class Beaver_Pages_Page
             }
         }
 
+        $times = []; // how often the same words stand on the page
+        foreach ($items as $it) {
+            if ($it['kind'] === 'text' || $it['kind'] === 'link') {
+                $times[self::says($it)] = ($times[self::says($it)] ?? 0) + 1;
+            }
+        }
+        $called = [Beaver_Pages_Html::plain((string) get_post_field('post_title', $post_id, 'raw')), Beaver_Pages_Html::plain((string) get_the_title($post_id))];
+
         $shared  = self::shared();
         $numbers = self::numbers($post_id);
         $names  = ['h1' => 'Title', 'h2' => 'Heading', 'h3' => 'Heading', 'h4' => 'Heading', 'h5' => 'Heading', 'button' => 'Button', 'summary' => 'Question', 'li' => 'Line', 'dt' => 'Name', 'label' => 'Form label', 'figcaption' => 'Caption', 'th' => 'Table heading', 'td' => 'Table cell'];
-        $out    = ['sections' => [], 'x' => [], 'media' => [], 'shared' => []];
+        // own: words that stand only once on the page, so they can be changed where they are stored. name: the main heading, when it is the page's name.
+        $out    = ['sections' => [], 'x' => [], 'media' => [], 'shared' => [], 'own' => [], 'name' => ''];
         foreach ($secs as $i => $n) {
             $out['sections'][$i] = ['key' => $keys[$i], 'label' => '', 'fixed' => $i === 0, 'engine' => [], 'fields' => []];
         }
@@ -478,6 +712,10 @@ final class Beaver_Pages_Page
             if ($votes[$s][$o] > 1 && ! in_array($o, $out['sections'][$s]['engine'], true)) {
                 $out['sections'][$s]['engine'][] = $o;
             }
+        }
+        $at = []; // "from-to" => its place in $cuts, so that a very long page is not searched again for every text
+        foreach ($cuts as $c => [$from, $to]) {
+            $at["$from-$to"] = $c;
         }
         foreach ($items as $i => $it) {
             $sec  = &$out['sections'][$it['sec']];
@@ -508,24 +746,27 @@ final class Beaver_Pages_Page
                 if ($is_w && isset($shared[$now])) {
                     $out['shared'][] = $it['key'];
                 }
+                if ($it['kind'] === 'text' && $times[$now] === 1) {
+                    $out['own'][] = $it['key'];
+                }
+                if ($it['kind'] === 'text' && $h === 'h1' && $out['name'] === '' && in_array($now, $called, true)) {
+                    $out['name'] = $it['key'];
+                }
             }
             if ($is_w) {
                 $show = isset($it['new']) ? (is_array($it['new']) ? $it['new']['title'] : $it['new']) : null;
                 $html = $show !== null ? esc_html((string) $show) : substr($doc->html, $it['text'][0], $it['text'][1] - $it['text'][0]);
-                $cuts = array_values(array_filter($cuts, static fn($c) => $c[0] !== $it['text'][0] || $c[1] !== $it['text'][1]));
-                $cuts[] = [$it['text'][0], $it['text'][1], self::wrap($p . ($it['kind'] === 'link' && $p[0] === 'x' ? '.title' : ''), $html)];
+                $c    = $at[$it['text'][0] . '-' . $it['text'][1]] ?? count($cuts);
+                $at[$it['text'][0] . '-' . $it['text'][1]] = $c;
+                $cuts[$c] = [$it['text'][0], $it['text'][1], self::wrap($p . ($it['kind'] === 'link' && $p[0] === 'x' ? '.title' : ''), $html)];
             } elseif ($it['kind'] === 'photo') {
-                $mine = null;
-                foreach ($cuts as $c => $cut) {
-                    if ($cut[0] === $it['at'] && $cut[1] === $it['end']) {
-                        $mine = $c;
-                    }
-                }
+                $mine = $at[$it['at'] . '-' . $it['end']] ?? null;
                 $open = $mine !== null ? $cuts[$mine][2] : substr($doc->html, $it['at'], $it['end'] - $it['at']);
                 $open = self::tag($open, ['data-bp-photo' => $p]);
                 if ($mine !== null) {
                     $cuts[$mine][2] = $open;
                 } else {
+                    $at[$it['at'] . '-' . $it['end']] = count($cuts);
                     $cuts[] = [$it['at'], $it['end'], $open];
                 }
             }
@@ -633,9 +874,12 @@ final class Beaver_Pages_Page
 
     public static function clean(array $s): array
     {
-        $out = ['x' => [], 'layout' => null, 'blocks' => null];
+        $out = ['x' => [], 'layout' => null, 'blocks' => null, 'secs' => self::clean_secs($s['secs'] ?? null)];
+        if (count(is_array($s['x'] ?? null) ? $s['x'] : []) > self::MAX_WORDS || count(is_array($s['layout'] ?? null) ? $s['layout'] : []) > self::MAX_ROWS) {
+            Beaver_Pages_Store::$cut = 'This page has more changes than can be saved at once. Publish what you have, then go on.';
+        }
         $key = static fn($k): string => (string) preg_replace('/[^A-Za-z0-9_~:-]/', '', is_scalar($k) ? (string) $k : '');
-        foreach (is_array($s['x'] ?? null) ? array_slice($s['x'], 0, 2000, true) : [] as $k => $x) {
+        foreach (is_array($s['x'] ?? null) ? array_slice($s['x'], 0, self::MAX_WORDS, true) : [] as $k => $x) {
             $v = is_array($x) ? ($x['v'] ?? null) : null;
             if ($key($k) === '' || ! str_contains((string) $k, '~')) {
                 continue;
@@ -653,20 +897,26 @@ final class Beaver_Pages_Page
             } else {
                 $v = trim(wp_check_invalid_utf8(is_scalar($v) ? (string) $v : ''));
             }
-            $out['x'][$key($k)] = ['o' => $o, 'v' => $v];
+            $out['x'][$key($k)] = ['o' => $o, 'v' => $v] + (is_string($x['c'] ?? null) && preg_match('/^[0-9a-f]{0,6}\.[0-9a-f]{0,6}\.\d{1,5}$/D', $x['c']) ? ['c' => $x['c']] : []);
         }
         if (is_array($s['blocks'] ?? null)) {
             $out['blocks'] = Beaver_Pages_Blocks::clean($s['blocks']);
         }
         if (is_array($s['layout'] ?? null)) {
             $out['layout'] = [];
-            foreach (array_slice($s['layout'], 0, 200) as $r) {
+            foreach (array_slice($s['layout'], 0, self::MAX_ROWS) as $r) {
                 if (is_array($r) && $key($r[0] ?? '') !== '') {
                     $out['layout'][] = [$key($r[0]), ! empty($r[1])];
                 }
             }
         }
         return $out;
+    }
+
+    /** prints() as it was stored, or as the editor sent it back. */
+    private static function clean_secs($v): array
+    {
+        return array_filter(is_array($v) ? array_slice($v, 0, self::MAX_ROWS, true) : [], static fn($p, $k) => is_string($p) && strlen($p) < 400 && preg_match('/^[a-z0-9_-]+\|[0-9a-f.]*$/D', $p) && preg_match('/^[a-z0-9_-]+$/D', (string) $k), ARRAY_FILTER_USE_BOTH);
     }
 
     /** Saved page with a draft over it. */
@@ -676,6 +926,7 @@ final class Beaver_Pages_Page
             'x'      => array_merge($saved['x'], $draft['x'] ?? []),
             'layout' => $draft['layout'] ?? $saved['layout'],
             'blocks' => $draft['blocks'] ?? $saved['blocks'],
+            'secs'   => ($draft['secs'] ?? []) + ($saved['secs'] ?? []),
         ];
     }
 }

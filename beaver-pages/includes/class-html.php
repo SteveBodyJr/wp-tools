@@ -196,6 +196,10 @@ final class Beaver_Pages_Html
         $n = 0;
         for ($i = 0; $i < 6; $i++) {
             $k = $this->blocks($n);
+            if (count($k) === 1 && preg_match('/(^|\s)bp-page(\s|$)/', $this->attr($k[0], 'class'))) { // templates/page.php
+                $this->box = $k[0];
+                return $this->blocks($k[0]);
+            }
             if (count($k) !== 1 || count($this->blocks($k[0])) < 2) {
                 break;
             }

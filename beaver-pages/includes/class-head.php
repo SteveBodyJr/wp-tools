@@ -66,6 +66,61 @@ final class Beaver_Pages_Head
         return [$head . substr($html, $end), $was];
     }
 
+    /**
+     * Questions, answers and steps that the page also prints as data for Google (JSON-LD) get the changed words too, so
+     * both say the same. Nothing else in that data changes: names of the company, menus and paths may hold the same words.
+     * $words: coded words => new words. The rest of the data keeps every byte.
+     */
+    public static function questions(string $html, array $words): string
+    {
+        if (! $words || stripos($html, 'ld+json') === false) {
+            return $html;
+        }
+        $same = static fn(string $s): string => strtr(Beaver_Pages_Html::plain($s), ["\u{2018}" => "'", "\u{2019}" => "'", "\u{201C}" => '"', "\u{201D}" => '"', "\u{2026}" => '...']);
+        $to   = [];
+        foreach ($words as $old => $new) {
+            $to[$same((string) $old)] = (string) $new;
+        }
+        $alt = array_filter(array_map('strval', array_keys($to)), static fn($s) => mb_strlen($s) >= 12);
+        usort($alt, static fn($a, $b) => strlen($b) <=> strlen($a));
+        $alt = $alt ? '/(?:^|[>\n]|(?<=[.!?:])\s)\s*\K(?:' . implode('|', array_map(static fn($s) => preg_quote($s, '/'), $alt)) . ')(?=\s*(?:$|[<\n])|(?<=[.!?:])\s)/uD' : '';
+        $swap = static function (string $s) use ($to, $same, $alt): string {
+            $p = $same($s);
+            if (isset($to[$p])) {
+                return $to[$p];
+            }
+            // One paragraph of a longer answer.
+            $t = strtr($s, ["\u{2018}" => "'", "\u{2019}" => "'", "\u{201C}" => '"', "\u{201D}" => '"', "\u{2026}" => '...']);
+            $n = $alt === '' ? $t : preg_replace_callback($alt, static fn($m) => str_contains($s, '<') ? esc_html($to[$m[0]]) : $to[$m[0]], $t);
+            return is_string($n) && $n !== $t ? $n : $s;
+        };
+        $out = preg_replace_callback('~(<script\b[^>]*\bapplication/ld\+json\b[^>]*>)(.*?)(</script>)~is', static function (array $m) use ($swap): string {
+            $data = json_decode($m[2], true);
+            $new  = [];
+            $walk = static function ($d) use (&$walk, &$new, $swap): void {
+                foreach (is_array($d) ? $d : [] as $v) {
+                    $walk($v);
+                }
+                $type = is_array($d) ? (array) ($d['@type'] ?? []) : [];
+                foreach (array_intersect(['Question', 'Answer', 'HowToStep'], $type) ? ['name', 'text'] : [] as $k) {
+                    if (is_string($d[$k] ?? null) && $swap($d[$k]) !== $d[$k]) {
+                        $new[$d[$k]] = $swap($d[$k]);
+                    }
+                }
+            };
+            $walk($data);
+            if (! $new) {
+                return $m[0];
+            }
+            $body = preg_replace_callback('~"(?:[^"\\\\]++|\\\\.)*+"(\s*:)?~s', static function (array $q) use ($new): string {
+                $s = isset($q[1]) ? null : json_decode($q[0]); // "name": is a key, not a text
+                return is_string($s) && isset($new[$s]) ? (string) wp_json_encode($new[$s], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) : $q[0];
+            }, $m[2]);
+            return is_string($body) && json_decode($body) !== null ? $m[1] . $body . $m[3] : $m[0];
+        }, $html);
+        return is_string($out) ? $out : $html;
+    }
+
     /** The theme's own field holds the title without the site name, which the theme adds itself. */
     private static function bare(string $k, string $v): string
     {

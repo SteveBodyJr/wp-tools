@@ -1,4 +1,4 @@
-# Beaver Pages 0.4
+# Beaver Pages 0.4.1
 
 A light visual page editor for hand-coded WordPress sites. It works on the finished page, so a theme needs no changes.
 
@@ -21,14 +21,14 @@ Needed: PHP 8.0, and a theme that prints its page inside one `<main>`. The child
 ## How it works
 
 1. `template_include` runs the theme's own template through `templates/wrap.php`, only for pages that have changes (or are open in the editor). `class-html.php` finds the sections, texts, links and photos in the HTML; `class-page.php` puts the changes on it. Pages without changes are not touched.
-2. A change is saved with a fingerprint of the coded words. When the theme's words change later, the old change stops applying.
-3. Where words really live: the child themes' page fields (`<prefix>_field_index()` engine, any prefix) are found by themselves and saved as ACF saves them. Other texts are looked for in the page's own title, text and fields, and changed there when found in exactly one place. The rest is kept in the post meta `_beaver_pages`.
+2. A change is saved with a fingerprint of the coded words. When the theme's words change later, the old change stops applying. Sections of one kind and equal words in one section have a number in their key; `Page::rekey()` finds them again by what is in and around them (`secs`, `c`).
+3. Where words really live: the child themes' page fields (`<prefix>_field_index()` engine, any prefix) are found by themselves and saved as ACF saves them. Other texts are looked for in the page's own text and fields, and changed there when they stand once on the page and are one whole piece of text in exactly one place. The page's own name changes only when the person says so. The rest is kept in the post meta `_beaver_pages`.
 4. Cards that show another post (tours, places, lodges) are not edited here: a click says which page they come from.
 5. Added sections are plain markup (class `bpx`), styled by `assets/sections.css` (visitors get only the rules the page uses, inside the page: `class-css.php`) with the measured look as `--bx-*` variables.
 
 | Post meta | |
 |---|---|
-| `_beaver_pages` | `{x: changed words, layout: order and hidden, blocks: added sections}` |
+| `_beaver_pages` | `{x: changed words, layout: order and hidden, blocks: added sections, secs: what was in each section}` |
 | `_beaver_pages_draft` | not published yet |
 | `_beaver_pages_history` | what the last five publishes replaced |
 
@@ -40,7 +40,7 @@ Filters: `beaver_pages_sections` (more section types: `label`, `group`, `sub`, `
 - The first section of a coded page stays first.
 - Added sections and the words kept in `_beaver_pages` need the plugin to stay active. Words saved in fields stay without it.
 
-## Safety rules in the code (0.3)
+## Safety rules in the code
 
 Keep these when changing the plugin:
 
@@ -54,6 +54,10 @@ Keep these when changing the plugin:
 - A page made here also stores its words as simple HTML in the page text: site search finds it, and the words stay when the plugin is off.
 - Saved data keeps addresses and letters readable (`Store::JSON`), so search-and-replace of the domain works.
 - Every class name, address and attribute that comes from saved data is cleaned when printed, also in fields with fixed choices.
+- Nothing is cut off quietly: what does not fit sets `Store::$cut` and the save is refused (400 `many`).
+- Words are changed at their source only when `own` (once on the page) and a whole piece of text there. A heading never renames the page without the answer `name`.
+- A change whose words are not on the page now waits 180 days (`g`).
+- An enquiry is taken only for a form that is on that page.
 - A widget that crashes takes only its own section away; its scripts and styles are printed at the end of the page.
 
 ## New in 0.4

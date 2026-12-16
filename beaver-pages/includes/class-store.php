@@ -4,7 +4,8 @@
  *
  * Draft ("state"): ['f' => the theme's own fields, 'x' => other words, photos and links, 'layout', 'blocks'], only what
  * changed. On publish the theme's fields are written as ACF writes them. Another text is first looked for in the page's
- * own content (a field, the title, the text): found once, it is changed there, so wp-admin shows the same words.
+ * own content (a field, the text): when it stands once on the page and is one whole piece of text in one place there, it
+ * is changed there, so wp-admin shows the same words. The name of the page changes only when the person says so.
  * It is always also kept in the page's own change list, which does nothing once the coded words are really changed.
  */
 
@@ -17,6 +18,10 @@ final class Beaver_Pages_Store
     public const DRAFT   = '_beaver_pages_draft';
     public const HISTORY = '_beaver_pages_history';
     private const KEEP   = 5;
+    /** How long a change waits for words that are not on the page (a greeting of the evening, a season). */
+    private const WAIT   = 180 * DAY_IN_SECONDS;
+    /** Set by clean() when something did not fit: nothing is ever cut off quietly, see Beaver_Pages_Rest::whole(). */
+    public static string $cut = '';
     /** Addresses as they are typed (no \\/): the search and replace that moves a site to its real address finds them. */
     private const JSON   = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 
@@ -134,7 +139,7 @@ final class Beaver_Pages_Store
     }
 
     /** One save of a page at a time; the second waits and then sees what the first did. */
-    public static function alone(int $post_id, callable $run)
+    public static function alone(int|string $post_id, callable $run)
     {
         global $wpdb;
         $name = 'beaver_pages_' . md5(DB_NAME . $wpdb->posts) . '_' . $post_id;
@@ -142,7 +147,7 @@ final class Beaver_Pages_Store
             return new WP_Error('busy', 'This page is being saved by somebody else. Try again in a moment.', ['status' => 503]);
         }
         try {
-            if ($post_id) {
+            if (is_int($post_id) && $post_id) {
                 clean_post_cache($post_id);
             }
             return $run();
@@ -222,7 +227,7 @@ final class Beaver_Pages_Store
         if (strpbrk($new, '<>[]\\') !== false) {
             return []; // could be read as code or a shortcode there: stays in the change list, which prints it as plain words
         }
-        $all = [];
+        $all = []; // the name of the page counts (then it is not sure), but is never changed here: see publish()
         foreach ((array) get_post_meta($post_id) as $k => $v) {
             $k = (string) $k;
             if ($k !== '' && $k[0] !== '_' && ! str_contains($k, 'seo') && is_string($v[0] ?? null) && ! is_serialized($v[0])
@@ -240,21 +245,25 @@ final class Beaver_Pages_Store
             }
         }
         if (! $hits && mb_strlen($old) >= 20) {
-            // Inside a longer text: the words as typed, or as the visual editor stores them.
+            // In a longer text: the words as typed, or as the visual editor stores them. Only a whole piece between tags or
+            // line ends, as the page shows it: the same words in the middle of a sentence are another text.
             foreach ($all as $k => $v) {
                 foreach (array_unique([$old, esc_html($old), str_replace('&#039;', "'", esc_html($old)), str_replace("\u{2019}", "'", $old)]) as $form) {
-                    if (substr_count($v, $form) === 1) {
+                    if (substr_count($v, $form) === 1 && preg_match('/(?:^|[>\]\n])\s*' . preg_quote($form, '/') . '\s*(?:$|[<\[\n])/uD', $v)) {
                         $hits[$k] = str_replace($form, str_contains($v, '<') ? esc_html($new) : $new, $v);
                         break;
                     }
                 }
             }
         }
-        return count($hits) === 1 ? $hits : [];
+        return count($hits) === 1 && ! isset($hits['@post_title']) ? $hits : [];
     }
 
-    /** $alive: keys of the words the page has now (others are old and go). */
-    public static function publish(int $post_id, array $state, ?array $alive): bool
+    /**
+     * $alive: keys of the words the page has now (null = not known). $own: those that stand only once on it.
+     * $name: key of the main heading, when the page itself is renamed with it ('' = only the heading changes).
+     */
+    public static function publish(int $post_id, array $state, ?array $alive, array $own = [], string $name = ''): bool
     {
         $f     = $state['f'];
         $metas = Beaver_Pages_Engine::flatten($post_id, $f);
@@ -262,8 +271,17 @@ final class Beaver_Pages_Store
         $metas = Beaver_Pages_Head::fields($state['x']) + $metas;
         $page  = Beaver_Pages_Page::merge(Beaver_Pages_Page::saved($post_id), $state);
         foreach ($page['x'] as $k => $x) {
-            if ((is_string($x['v']) && $x['v'] === (string) $x['o']) || $x['v'] === '' || ($alive !== null && ! in_array($k, $alive, true))) {
-                unset($page['x'][$k]); // back to the coded words, or words the page no longer has
+            unset($page['x'][$k]['g']);
+            if ((is_string($x['v']) && $x['v'] === (string) $x['o']) || $x['v'] === '') {
+                unset($page['x'][$k]); // back to the coded words
+            } elseif ($alive !== null && ! in_array((string) $k, $alive, true)) {
+                // Words the page does not show now. Changed at their source too: done. Others may come back: they wait.
+                $gone = is_int($x['g'] ?? null) ? $x['g'] : time();
+                if (! empty($x['s']) || $gone < time() - self::WAIT) {
+                    unset($page['x'][$k]);
+                } else {
+                    $page['x'][$k]['g'] = $gone;
+                }
             }
         }
         $olds = array_map(static fn($x) => Beaver_Pages_Html::plain((string) $x['o']), $page['x']);
@@ -274,7 +292,11 @@ final class Beaver_Pages_Store
             $new = $x['v']; // a link stays in the change list: with new words in the text, its new address would no longer be found
             // Words that some change looks for (two headings that change places) are not written into the text: they would be changed twice.
             if (is_string($new) && $new !== '' && $new !== $x['o'] && ! in_array(Beaver_Pages_Html::plain($new), $olds, true)) {
-                $hit = self::source($post_id, (string) $x['o'], $new, $metas);
+                if ((string) $k === $name) {
+                    $hit = strpbrk($new, '<>[]\\') === false ? ['@post_title' => $new] : [];
+                } else {
+                    $hit = in_array((string) $k, $own, true) ? self::source($post_id, (string) $x['o'], $new, $metas) : [];
+                }
                 if ($hit && isset($page['x'][$k])) {
                     $page['x'][$k]['s'] = 1; // also changed at its source, see tidy()
                 }
@@ -294,7 +316,8 @@ final class Beaver_Pages_Store
             self::write($post_id, $before, $first ? $was : '');
             return false; // the database did not take it: everything back, the draft is kept
         }
-        if (! $first) { // a page that was never on the site has nothing to go back to
+        // A page that was never on the site has nothing to go back to, unless it had words of its own.
+        if (! $first || trim((string) ($before['@post_content'] ?? '')) !== '') {
             $history   = self::history($post_id);
             $history[] = ['time' => time(), 'user' => get_current_user_id(), 'metas' => $before, 'after' => self::prints($post_id, array_keys($before))];
             if (! update_post_meta($post_id, self::HISTORY, wp_slash(array_slice($history, -self::KEEP)))) {
@@ -309,16 +332,22 @@ final class Beaver_Pages_Store
     /**
      * Changes that were also made at their source, and whose old words are no longer on the page, have done their work.
      * Kept, they would change the same words again when somebody types them in wp-admin one day.
+     * Also stores the changes under the keys the page has now, when a theme update moved its sections ($now).
+     * $draft: somebody is working on the page, so done changes stay until the next publish.
      */
-    public static function tidy(int $post_id, array $seen): void
+    public static function tidy(int $post_id, array $seen, array $now, bool $draft): void
     {
-        $done = static fn(array $page): array => array_filter($page['x'], static fn($x, $k) => ! empty($x['s']) && ! in_array((string) $k, $seen, true), ARRAY_FILTER_USE_BOTH);
-        if (! $done(Beaver_Pages_Page::saved($post_id))) {
+        $fresh = static function (array $page) use ($seen, $now, $draft): array {
+            $page      = Beaver_Pages_Page::rekey($page, $now[0], $now[1]);
+            $page['x'] = array_filter($page['x'], static fn($x, $k) => $draft || empty($x['s']) || in_array((string) $k, $seen, true), ARRAY_FILTER_USE_BOTH);
+            return $page;
+        };
+        $page = Beaver_Pages_Page::saved($post_id);
+        if ((! $page['x'] && $page['layout'] === null) || $fresh($page) === $page) {
             return;
         }
-        self::alone($post_id, static function () use ($post_id, $done): void {
-            $page      = Beaver_Pages_Page::saved($post_id);
-            $page['x'] = array_diff_key($page['x'], $done($page));
+        self::alone($post_id, static function () use ($post_id, $fresh): void {
+            $page = $fresh(Beaver_Pages_Page::saved($post_id));
             if ($page['x'] || $page['blocks'] || $page['layout'] !== null) {
                 update_post_meta($post_id, Beaver_Pages_Page::META, wp_slash((string) wp_json_encode($page, self::JSON)));
             } else {
