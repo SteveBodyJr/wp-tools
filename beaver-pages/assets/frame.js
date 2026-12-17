@@ -63,14 +63,16 @@
     hide: svg('<path d="M4 4l16 16M9.5 5.4A9.8 9.8 0 0 1 12 5c6 0 9 7 9 7a15 15 0 0 1-2.6 3.6M6.2 6.6A15 15 0 0 0 3 12s3 7 9 7a9 9 0 0 0 4.4-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
     dup: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
     del: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
+    pen: svg('<path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19zM14 6.500l3.500 3.500M13 20h7"/>'),
+    set: svg('<path d="M3 5h18v14H3zM15 5v14"/>'),
     plus: svg('<path d="M12 5v14M5 12h14"/>')
   };
-  root.innerHTML = '<style>*{box-sizing:border-box}.o{position:absolute;left:0;right:0;border:2px solid #2271b1;display:none}.o.h{border-color:rgba(34, 113, 177,.4)}' +
-    '.bar{position:absolute;left:12px;display:none;align-items:center;gap:2px;background:#1d2327;color:#fff;border-radius:4px;padding:4px;pointer-events:auto;font:500 13px/1 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25)}' +
-    '.bar b{font-weight:500;padding:0 10px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:32px}' +
-    'button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:32px;height:32px;border-radius:3px;color:#fff}button:hover{background:#2271b1}button:focus-visible{outline:2px solid #fff;outline-offset:-2px}button[disabled]{opacity:.3;pointer-events:none}' +
-    '.add{position:absolute;left:50%;margin:-18px 0 0 -18px;width:36px;height:36px;border-radius:50%;background:#2271b1;pointer-events:auto;display:none;box-shadow:0 0 0 3px #fff}.add:hover{background:#135e96}' +
-    '.drop{position:absolute;left:0;right:0;height:6px;margin-top:-3px;background:#2271b1;display:none}</style>' +
+  root.innerHTML = '<style>*{box-sizing:border-box}.o{position:absolute;left:0;right:0;border:2px solid #2271b1;display:none}.o.h{border-width:1px;border-color:rgba(34, 113, 177,.55)}' +
+    '.bar{position:absolute;left:12px;display:none;align-items:center;background:#fff;color:#1d2327;pointer-events:auto;font:500 13px/1 system-ui,sans-serif;box-shadow:0 0 0 1px #d5dae0,0 6px 18px rgba(20,30,45,.16)}' +
+    '.bar b{font-weight:600;padding:0 14px 0 12px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:38px;border-right:1px solid #e3e7eb}' +
+    'button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:38px;height:38px;color:#3c4754}.bar button:hover{background:#e8f1f9;color:#135e96}button:focus-visible{outline:2px solid #2271b1;outline-offset:-2px}button[disabled]{opacity:.3;pointer-events:none}' +
+    '.add{position:absolute;left:50%;margin:-17px 0 0 -17px;width:34px;height:34px;border-radius:50%;background:#2271b1;color:#fff;pointer-events:auto;display:none;box-shadow:0 0 0 3px #fff,0 4px 12px 3px rgba(20,30,45,.18)}.add:hover{background:#135e96}.add:focus-visible{outline-offset:4px}' +
+    '.drop{position:absolute;left:0;right:0;height:4px;margin-top:-2px;background:#2271b1;display:none}</style>' +
     '<div class="o h"></div><div class="o s"></div><div class="bar" role="toolbar" aria-label="Section"></div>' +
     '<button class="add t" aria-label="Add a section above" title="Add a section here">' + IC.plus + '</button><button class="add b" aria-label="Add a section below" title="Add a section here">' + IC.plus + '</button><div class="drop"></div>';
   document.body.appendChild(layer);
@@ -104,7 +106,7 @@
   var tools = function () {
     if (sel) {
       var i = host.info(sel), b = q('.bar');
-      b.innerHTML = '<b></b>' + (i.move ? btn('up', 'Move up', i.first) + btn('down', 'Move down', i.last) + (i.added ? btn('dup', 'Copy') + btn('del', 'Delete') : btn('hide', 'Hide')) : '');
+      b.innerHTML = '<b></b>' + (i.move ? btn('up', 'Move up', i.first) + btn('down', 'Move down', i.last) + (i.added ? btn('dup', 'Copy') + btn('del', 'Delete') : btn('hide', 'Hide')) : '') + (i.pen ? btn('pen', 'Rewrite the text') : '') + (i.shut ? btn('set', 'Settings of this section') : '');
       b.firstChild.textContent = i.label;
     }
     draw();
@@ -149,6 +151,8 @@
     if (text) return host.select(key, text.getAttribute('data-bp-t') || text.getAttribute('data-bp-html'));
     if (panel) return host.select(key, panel.getAttribute('data-bp-p'), true);
     if (t.closest('[data-bp-n]')) { host.select(key); return host.number(); }
+    var card = t.closest('[data-bp-c]'); // a card of a trip, or a review: printed by another plugin
+    if (card) { host.select(key); return card.getAttribute('data-bp-c') ? host.live(card.getAttribute('data-bp-c')) : host.review(); }
     var ph = t.closest('[data-bp-photo]');
     if (ph) { host.select(key, ph.getAttribute('data-bp-photo')); return host.photo(ph.getAttribute('data-bp-photo')); }
     if (!key) return host.outside();
@@ -196,6 +200,7 @@
 
   /* ---- what the editor screen may ask ---- */
   window.BPFrame = {
+    tools: tools,
     /** Put sections in this order and show only these; false = not possible without loading the page again. */
     order: function (keys) {
       var all = Object.keys(secs), live = all.filter(function (k) { return !secs[k].off; });

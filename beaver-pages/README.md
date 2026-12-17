@@ -1,4 +1,4 @@
-# Beaver Pages 0.4.1
+# Beaver Pages 0.5.1
 
 A light visual page editor for hand-coded WordPress sites. It works on the finished page, so a theme needs no changes.
 
@@ -9,7 +9,8 @@ Open it: the menu **Beaver Pages** (all pages, new pages), or **Edit with Beaver
 - Click any words on the page and type. Click a photo to change it. Links, lists and settings are in the panel on the right.
 - Move, hide, copy or delete sections. Add sections (drag a tile onto the page, or click it).
 - New pages from five plans: trip, place, landing page, guide, empty.
-- Everything is a draft until **Publish**. The last publish can be undone (five are kept).
+- **Rewrite** on every text: an AI writes other versions in the voice you choose, you pick one.
+- Everything is a draft until **Publish**. The page as it was before each of the last five publishes can be looked at and brought back.
 
 ## Put it on another site
 
@@ -30,9 +31,10 @@ Needed: PHP 8.0, and a theme that prints its page inside one `<main>`. The child
 |---|---|
 | `_beaver_pages` | `{x: changed words, layout: order and hidden, blocks: added sections, secs: what was in each section}` |
 | `_beaver_pages_draft` | not published yet |
-| `_beaver_pages_history` | what the last five publishes replaced |
+| `_beaver_pages_history` | before 0.5.1: what the last five publishes replaced. Now the option `beaver_pages_history_<page>`, which visitors never load; moved when the page is opened or published |
+| `_beaver_pages_text` | mark of the text this plugin wrote into the WordPress text box, to notice words typed there another way |
 
-Filters: `beaver_pages_sections` (more section types: `label`, `group`, `sub`, `start`, `render`), `beaver_pages_starters`, `beaver_pages_look`. Action: `beaver_pages_published`.
+Filters: `beaver_pages_sections` (more section types: `label`, `group`, `sub`, `start`, `render`), `beaver_pages_starters`, `beaver_pages_look`, `beaver_pages_languages`, `beaver_pages_untranslated`, `beaver_pages_voices`, `beaver_pages_ai_daily`, `beaver_pages_mails_an_hour`, `beaver_pages_visitor_ip`. Actions: `beaver_pages_published`, `beaver_pages_clear_cache` (number of a page whose saved copy is old).
 
 ## Limits
 
@@ -58,12 +60,40 @@ Keep these when changing the plugin:
 - Words are changed at their source only when `own` (once on the page) and a whole piece of text there. A heading never renames the page without the answer `name`.
 - A change whose words are not on the page now waits 180 days (`g`).
 - An enquiry is taken only for a form that is on that page.
+- An enquiry form without an email address is not published (400 `mail`).
+- Pages of Elementor, Beaver Builder and Bricks: the WordPress text box is never written, or every publish would push one of their revisions out.
+- AI keys are stored encrypted and never sent to the browser; only an administrator can save or test them. What an AI answers is cleaned like typed text and is never stored by itself.
+- A text is changed at its source only where visitors read it as words (`Store::covered()`): never inside a tag, comment, script, style or shortcode. Somebody without `unfiltered_html` never changes a stored text that has a script or style in it.
+- A section whose type is not there now (its plugin or theme is switched off) stays stored as it was. Never drop it: the next save of another section would delete it from the site.
+- What comes from another site ("Paste from another site") is cleaned for everybody, also for administrators. Its photos: only from outside the server, at most 20 MB and 60 million pixels, from the address that was checked.
+- Limits are counted before the work is done, inside `Store::alone()`, after `Store::fresh()`.
+- The key of an own AI service is forgotten when the address points to another server.
 - A widget that crashes takes only its own section away; its scripts and styles are printed at the end of the page.
+
+## New in 0.5.1
+
+- **Enquiries**: at most 20 messages in ten minutes from one connection (a whole IPv6 line counts as one; visitors behind Cloudflare or the server's own front are told apart). Over 60 in an hour for the site: kept in the list but not emailed, with one email that says so. Over 600: refused. An email that does not go out is tried again after ten minutes, one hour and six hours, and wp-admin shows a notice. Tools > Export / Erase Personal Data finds enquiries by email address.
+- **Cards and caches** (`class-cache.php`): when a tour, lodge or article changes, the cached pages that show its card are cleared too (LiteSpeed, WP Rocket, W3 Total Cache, WP Super Cache, WP Fastest Cache, Cache Enabler).
+- **Rescue copy** (`editor.js`, `rescue()`): what is not saved yet is kept in the browser and offered the next time the page is opened.
+- **Big sites**: lists hold the newest 500 of each kind; the search asks the server for the rest.
+- **Old words typed again in wp-admin** (`Store::typed_again()`): a change that was also made in the text itself is dropped when a later save in wp-admin brings the old words back.
+- **Redirected pages** (`sentOn()` in `editor.js`): the editor says where visitors are sent, and offers that page.
+- **Take off the site** asks first when the page is in a menu, is the privacy policy or is used by the shop.
+
+## New in 0.5
+
+- **Rewrite** (`class-ai.php`, `class-voices.php`, `assets/rewrite.js`; settings: `assets/ai.js`, option `beaver_pages_ai`). Services: Claude, ChatGPT, Gemini, DeepSeek, Mistral, Grok, Groq, OpenRouter and any other that works like ChatGPT. They are asked in the order of the settings; the next one takes over when one is down, slow (30 seconds), full, out of credit or gives a useless answer. One that failed rests for 1 to 10 minutes. Keys of Beaver Press and Beaver AI Chat are used too, unless that is switched off.
+- A rewritten text is compared with the old one: numbers, prices, links and email addresses that are gone or new are shown with the version. Limits: 20 a minute for one person, 500 a day for the site.
+- What goes to the service: the texts, the names of the site, the page and the section, the voice and the wish. Nothing about visitors or the person who writes.
+- **Voices**: 14 ready ones; own ones from a description, an example, or the words of the site itself.
+- **Translations** (`class-lang.php`): with Beaver Press or TranslatePress, Publish says which new words have no translation yet.
+- **Share photo**: change key `head~image`, printed as `og:image` and `twitter:image`.
+- **Screens**: one bar at the top, the page in (nearly) full width. The left panel lies over the page; the settings at the right can be closed (kept in the browser, `bp-side`).
 
 ## New in 0.4
 
 - **Saved sections** (`class-saved.php`, option `beaver_pages_saved`): always used as a copy. "Copy to another site" makes one line of text (`BEAVER1:...`); the other site loads the photos from their addresses (WordPress's own safe loader, images only), finds tours and places by the name in their link, and turns links of the old site into its own. An enquiry form never keeps the other site's WhatsApp number or email.
-- **Enquiry form** (`class-ask.php`, section `ask`): posts to `admin-post.php`, no key and no script, so it works on cached pages. With att-core it uses `att_core_save_inquiry()` and its emails; without it the private type `bp_enquiry`. Limits: hidden trap field, 3 links, 20 messages in ten minutes from one address. WhatsApp number: theme setting `company_whatsapp` or the filter `beaver_pages_whatsapp`.
+- **Enquiry form** (`class-ask.php`, section `ask`): posts to `admin-post.php`, no key and no script, so it works on cached pages. With att-core it uses `att_core_save_inquiry()` and its emails; without it the private type `bp_enquiry`. Limits: hidden trap field, 3 links, and those under "New in 0.5.1". WhatsApp number: theme setting `company_whatsapp` or the filter `beaver_pages_whatsapp`.
 - **Google** (`class-head.php`): change keys `head~title` and `head~desc` in the normal change list. Also written to `seo_meta_title` / `seo_meta_description` when the theme has them; a later change in wp-admin wins.
 - **Icons**: field type `icon`. A value is a name (`tent`) or name and drawing (`tent|M3 20...`), checked by `Beaver_Pages_Engine::clean_value()`. The library `assets/icons.json` (Tabler Icons, MIT, see `icons-license.txt`) is read by the editor only.
 

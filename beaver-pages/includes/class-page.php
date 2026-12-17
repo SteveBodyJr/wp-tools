@@ -451,7 +451,7 @@ final class Beaver_Pages_Page
     {
         $page = self::merge($saved, $draft);
         $f    = (array) ($draft['f'] ?? []);
-        [$html, $head] = $edit || isset($page['x'][Beaver_Pages_Head::TITLE]) || isset($page['x'][Beaver_Pages_Head::DESC]) ? Beaver_Pages_Head::apply($html, $page['x']) : [$html, []];
+        [$html, $head] = $edit || array_intersect_key($page['x'], [Beaver_Pages_Head::TITLE => 1, Beaver_Pages_Head::DESC => 1, Beaver_Pages_Head::IMAGE => 1]) ? Beaver_Pages_Head::apply($html, $page['x']) : [$html, []];
         $doc = new Beaver_Pages_Html($html);
         if (! $doc->ok()) {
             return $html;
@@ -519,6 +519,7 @@ final class Beaver_Pages_Page
         }
         $out    = '';
         $queued = $blocks ? [wp_styles()->queue, wp_scripts()->queue] : [];
+        Beaver_Pages_Store::prime(array_column($blocks, 'data'));
         foreach ($rows as [$k, $show]) {
             if (! $show) {
                 continue;
@@ -538,6 +539,10 @@ final class Beaver_Pages_Page
         $out = Beaver_Pages_Head::questions($out, $words);
         if ($data === null) {
             return $out;
+        }
+        $data['share'] = $head[Beaver_Pages_Head::IMAGE] ?? '';
+        if ($head) {
+            $head[Beaver_Pages_Head::IMAGE] = $data['share'] !== '' ? self::photo_id($data['share']) : 0;
         }
         $data['layout'] = $rows;
         $data['x']      = $head + (array) $data['x'];
@@ -598,7 +603,13 @@ final class Beaver_Pages_Page
 
         // Cards of other posts (tours, lodges, articles) show that post's own words: not edited here.
         $titles = self::titles($post_id);
-        $live   = [];
+        $live   = []; // [from, to]
+        $cards  = []; // [from, to, address of the post, '' = reviews of guests]: cards and widgets that other plugins print
+        foreach ($doc->el as $n => $e) {
+            if ($e['attr'] !== '' && preg_match(self::REVIEWS, $doc->attr($n, 'class') . ' ' . $doc->attr($n, 'id') . ' ' . $doc->attr($n, 'itemtype'))) {
+                $cards[] = [$e['at'], $e['end'], ''];
+            }
+        }
         foreach ($items as $it) {
             if ($it['kind'] === 'photo' || $it['kind'] === 'back') {
                 continue;
@@ -618,7 +629,20 @@ final class Beaver_Pages_Page
                     }
                 }
             }
+            $card = self::card($doc, $it, $titles[mb_strtolower($now)], $titles, $items, $secs);
+            if ($card) {
+                $cards[] = $card;
+            }
         }
+        $own_words = $cards ? self::own_words($post_id) : '';
+        $card_of   = static function (array $it) use ($cards, $own_words): ?array {
+            foreach ($cards as $c) {
+                if ($it['at'] >= $c[0] && $it['end'] <= $c[1] && ! self::written_here($it, $own_words)) {
+                    return $c;
+                }
+            }
+            return null;
+        };
         $is_live = static function (array $it) use ($live): bool {
             foreach ($live as [$a, $b]) {
                 if ($it['at'] >= $a && $it['end'] <= $b) {
@@ -695,6 +719,7 @@ final class Beaver_Pages_Page
                 $times[self::says($it)] = ($times[self::says($it)] ?? 0) + 1;
             }
         }
+        self::find_photos(array_column(array_filter($items, static fn($it) => $it['kind'] === 'photo' || $it['kind'] === 'back'), 'now'));
         $called = [Beaver_Pages_Html::plain((string) get_post_field('post_title', $post_id, 'raw')), Beaver_Pages_Html::plain((string) get_the_title($post_id))];
 
         $shared  = self::shared();
@@ -726,6 +751,12 @@ final class Beaver_Pages_Page
                 $sec['label'] = wp_trim_words(self::heading_words($doc, $it['el']), 7, '...');
             }
             if ($is_live($it) && ! isset($path[$i]) && ! isset($it['new'])) {
+                continue;
+            }
+            if ($cards && ! isset($path[$i]) && ! isset($it['new']) && ($card = $card_of($it))) { // a price typed here would not be the price of the trip
+                if ($is_w) {
+                    $cuts[] = [$it['text'][0], $it['text'][1], '<bp-t data-bp-c="' . esc_url($card[2]) . '">' . substr($doc->html, $it['text'][0], $it['text'][1] - $it['text'][0]) . '</bp-t>'];
+                }
                 continue;
             }
             if ($is_w && ! isset($path[$i]) && ! isset($it['new']) && self::setting($now, $numbers)) {
@@ -823,7 +854,82 @@ final class Beaver_Pages_Page
         return '<bp-t data-bp-t="' . esc_attr($path) . '" contenteditable="plaintext-only" spellcheck="false">' . $html . '</bp-t>';
     }
 
-    /** Titles of the site's other content (not pages: their cards are usually written by hand). */
+    /** Widgets that show reviews of guests (Trustindex, Tripadvisor, Google...): their words are never changed. */
+    private const REVIEWS = '~(?:^|\s)(?:ti-widget|ti-review-item|trustindex|tripadvisor-widget|ta_[a-z]+|grw-|rplg|wprev|wp-?review-slider|brb-|sbr[-_]|sb[-_]reviews?|elfsight|eapps-|taggbox|cr-reviews?|jdgm-|stamped-)|schema\.org/Review\b~i';
+
+    /**
+     * The whole card of another post, when a plugin or page builder prints it in plain boxes: [from, to, address of the post].
+     * A card is one of several boxes of the same kind (or marked as a list item), and it holds the name of, and a link to,
+     * one post only.
+     */
+    private static function card(Beaver_Pages_Html $doc, array $it, array $ids, array $titles, array $items, array $secs): ?array
+    {
+        $path = static fn(string $u): string => untrailingslashit((string) wp_parse_url($u, PHP_URL_PATH));
+        $to   = [];
+        foreach ($ids as $id) {
+            $url = (string) get_permalink($id);
+            $to[$path($url)] = $url;
+        }
+        $first = fn(int $n): string => (string) strtok($doc->attr($n, 'class'), " \t\n");
+        $found = null;
+        for ($n = $it['el']; $n >= 0 && ! in_array($n, $secs, true); $n = $doc->el[$n]['up']) {
+            $e = $doc->el[$n];
+            if ($e['tag'] !== 'div' && $e['tag'] !== 'section') {
+                continue;
+            }
+            if (strlen(Beaver_Pages_Html::plain(wp_strip_all_tags(substr($doc->html, $e['in'], $e['out'] - $e['in'])))) > 1200) {
+                break;
+            }
+            foreach ($items as $o) { // another post's name in it: this box is the list, not the card
+                $name = $o['kind'] === 'text' || $o['kind'] === 'link' ? mb_strtolower(self::says($o)) : '';
+                if ($name !== '' && $o['at'] >= $e['at'] && $o['end'] <= $e['end'] && isset($titles[$name]) && ! array_intersect($titles[$name], $ids)) {
+                    break 2;
+                }
+            }
+            $kind  = $first($n);
+            $twins = $kind === '' || $e['up'] < 0 ? 0 : count(array_filter($doc->el[$e['up']]['kids'], static fn($k) => $first($k) === $kind));
+            if ($twins < 2 && ! preg_match('~schema\.org/(?:ListItem|Product|Trip|TouristTrip|Article|BlogPosting)\b~i', $doc->attr($n, 'itemtype'))) {
+                continue;
+            }
+            foreach ($doc->el as $k => $a) {
+                if ($a['tag'] === 'a' && $a['at'] >= $e['at'] && $a['end'] <= $e['end'] && isset($to[$path($doc->attr($k, 'href'))])) {
+                    $found = [$e['at'], $e['end'], $to[$path($doc->attr($k, 'href'))]];
+                    break;
+                }
+            }
+        }
+        return $found;
+    }
+
+    /** Everything that is stored with this page itself, as it is in the database. */
+    private static function own_words(int $post_id): string
+    {
+        $out = (string) get_post_field('post_content', $post_id, 'raw');
+        foreach ((array) get_post_meta($post_id) as $k => $v) {
+            if (! in_array((string) $k, [self::META, Beaver_Pages_Store::DRAFT, Beaver_Pages_Store::HISTORY], true) && is_string($v[0] ?? null)) {
+                $out .= "\n\"" . $v[0] . '"';
+            }
+        }
+        return $out;
+    }
+
+    /** Whether the words of a card were typed on this page (a card made by hand), so they are this page's to change. */
+    private static function written_here(array $it, string $own): bool
+    {
+        if ($it['kind'] === 'photo' || $it['kind'] === 'back') {
+            $f = self::file($it['now']);
+            return strlen($f) > 3 && str_contains($own, $f . '.');
+        }
+        $t = self::says($it);
+        foreach (array_unique([$t, esc_html($t), substr((string) wp_json_encode($t), 1, -1), substr((string) wp_json_encode($t, JSON_UNESCAPED_UNICODE), 1, -1)]) as $form) {
+            if (mb_strlen($t) >= 20 ? str_contains($own, $form) : (str_contains($own, '"' . $form . '"') || str_contains($own, '>' . $form . '<'))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Titles of the site's other content (not pages: their cards are usually written by hand): title => numbers of the posts. */
     private static function titles(int $post_id): array
     {
         global $wpdb;
@@ -833,12 +939,12 @@ final class Beaver_Pages_Page
         }
         $in  = implode(',', array_fill(0, count($types), '%s'));
         $out = [];
-        foreach ((array) $wpdb->get_col($wpdb->prepare("SELECT post_title FROM {$wpdb->posts} WHERE post_status='publish' AND ID<>%d AND post_type IN ($in)", $post_id, ...array_values($types))) as $t) { // phpcs:ignore WordPress.DB -- placeholders above
-            $t = mb_strtolower(Beaver_Pages_Html::plain((string) $t));
-            $out[$t] = true;
+        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT ID, post_title FROM {$wpdb->posts} WHERE post_status='publish' AND ID<>%d AND post_type IN ($in)", $post_id, ...array_values($types))) as $p) { // phpcs:ignore WordPress.DB -- placeholders above
+            $t = mb_strtolower(Beaver_Pages_Html::plain((string) $p->post_title));
+            $out[$t][] = (int) $p->ID;
             $short = trim((string) preg_replace('/^\d+[- ]days?\s*/i', '', $t)); // "6 Days Great Migration Safari" is often shown without its days
             if (mb_strlen($short) > 10) {
-                $out[$short] = true;
+                $out[$short][] = (int) $p->ID;
             }
         }
         unset($out['']);
@@ -857,22 +963,60 @@ final class Beaver_Pages_Page
         return $out;
     }
 
+    /** address of a photo => its number in the library (0 = not from there) */
+    private static array $photo = [];
+
     private static function photo_id(string $url): int
     {
-        static $memo = [];
-        if (! isset($memo[$url])) {
-            $full = (string) preg_replace('/-\d+x\d+(?=\.\w+$)/', '', (string) strtok($url, '?'));
-            $full = str_starts_with($full, '/') ? home_url(substr($full, strlen((string) wp_parse_url(home_url(), PHP_URL_PATH)))) : $full;
-            $memo[$url] = (int) attachment_url_to_postid($full) ?: (int) attachment_url_to_postid((string) preg_replace('/(?=\.\w+$)/', '-scaled', $full));
+        self::find_photos([$url]);
+        return self::$photo[$url];
+    }
+
+    /** All photos of a page with one question: each one alone reads the whole list of files, slow in a library of thousands. */
+    private static function find_photos(array $urls): void
+    {
+        global $wpdb;
+        $base = (string) preg_replace('~^https?:~', '', (string) wp_get_upload_dir()['baseurl']) . '/';
+        $path = (string) wp_parse_url($base, PHP_URL_PATH);
+        $want = [];
+        foreach (array_unique($urls) as $url) {
+            if (isset(self::$photo[$url])) {
+                continue;
+            }
+            $u = (string) preg_replace('~^https?:~', '', (string) strtok($url, '?'));
+            $f = str_starts_with($u, $base) ? substr($u, strlen($base)) : ($path !== '' && str_starts_with($u, $path) ? substr($u, strlen($path)) : '');
+            if ($f === '') {
+                self::$photo[$url] = (int) apply_filters('attachment_url_to_postid', 0, $url); // photos kept on another server
+                continue;
+            }
+            $f = rawurldecode($f);
+            $full = (string) preg_replace('/-\d+x\d+(?=\.\w+$)/', '', $f);
+            $want[$url] = array_unique([$f, $full, (string) preg_replace('/(?=\.\w+$)/', '-scaled', $full)]);
         }
-        return $memo[$url];
+        $have = [];
+        foreach (array_chunk(array_values(array_unique(array_merge(...array_values($want)))), 300) as $some) {
+            $in = implode(',', array_fill(0, count($some), '%s'));
+            foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value IN ($in) ORDER BY post_id DESC", ...$some)) as $r) { // phpcs:ignore WordPress.DB -- placeholders above
+                $have[$r->meta_value] = (int) $r->post_id;
+            }
+        }
+        foreach ($want as $url => $files) {
+            self::$photo[$url] = 0;
+            foreach ($files as $f) {
+                if (isset($have[$f])) {
+                    self::$photo[$url] = $have[$f];
+                    break;
+                }
+            }
+        }
     }
 
     /* ---------------------------------------------------------------- *
      * Cleaning (what the browser sends)
      * ---------------------------------------------------------------- */
 
-    public static function clean(array $s): array
+    /** $kept: gives the stored sections, see Beaver_Pages_Blocks::clean(). */
+    public static function clean(array $s, ?callable $kept = null): array
     {
         $out = ['x' => [], 'layout' => null, 'blocks' => null, 'secs' => self::clean_secs($s['secs'] ?? null)];
         if (count(is_array($s['x'] ?? null) ? $s['x'] : []) > self::MAX_WORDS || count(is_array($s['layout'] ?? null) ? $s['layout'] : []) > self::MAX_ROWS) {
@@ -900,7 +1044,7 @@ final class Beaver_Pages_Page
             $out['x'][$key($k)] = ['o' => $o, 'v' => $v] + (is_string($x['c'] ?? null) && preg_match('/^[0-9a-f]{0,6}\.[0-9a-f]{0,6}\.\d{1,5}$/D', $x['c']) ? ['c' => $x['c']] : []);
         }
         if (is_array($s['blocks'] ?? null)) {
-            $out['blocks'] = Beaver_Pages_Blocks::clean($s['blocks']);
+            $out['blocks'] = Beaver_Pages_Blocks::clean($s['blocks'], $kept);
         }
         if (is_array($s['layout'] ?? null)) {
             $out['layout'] = [];

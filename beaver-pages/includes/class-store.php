@@ -16,7 +16,11 @@ if (! defined('ABSPATH')) {
 final class Beaver_Pages_Store
 {
     public const DRAFT   = '_beaver_pages_draft';
+    /** Where the undo copies stood before 0.5.1: every visitor of the page loaded them. Now in an option of their own, see history(). */
     public const HISTORY = '_beaver_pages_history';
+    public const UNDO    = 'beaver_pages_history_';
+    /** The words that this plugin last wrote into the page's text (templates/page.php), to see what was typed there later. */
+    public const TEXT    = '_beaver_pages_text';
     private const KEEP   = 5;
     /** How long a change waits for words that are not on the page (a greeting of the evening, a season). */
     private const WAIT   = 180 * DAY_IN_SECONDS;
@@ -42,7 +46,15 @@ final class Beaver_Pages_Store
     public static function clean(int $post_id, $s): array
     {
         $s = is_array($s) ? $s : [];
-        return ['f' => Beaver_Pages_Engine::clean($post_id, $s['f'] ?? null)] + Beaver_Pages_Page::clean($s);
+        return ['f' => Beaver_Pages_Engine::clean($post_id, $s['f'] ?? null)] + Beaver_Pages_Page::clean($s, static fn(): array => self::stored($post_id));
+    }
+
+    /** The added sections of a page as they are in the database, the draft over the published ones: number => section. */
+    private static function stored(int $post_id): array
+    {
+        $draft = json_decode((string) get_post_meta($post_id, self::DRAFT, true), true);
+        $draft = array_filter((array) ($draft['state']['blocks'] ?? []), static fn($b) => is_array($b) && is_scalar($b['uid'] ?? null) && is_scalar($b['type'] ?? null) && is_array($b['data'] ?? null));
+        return array_column($draft, null, 'uid') + array_column(Beaver_Pages_Page::saved($post_id)['blocks'], null, 'uid');
     }
 
     public static function is_empty(array $s): bool
@@ -56,7 +68,9 @@ final class Beaver_Pages_Store
         $saved   = Beaver_Pages_Page::saved($post_id);
         $values  = Beaver_Pages_Engine::values($post_id);
         $history = self::history($post_id);
-        $last    = end($history);
+        if (metadata_exists('post', $post_id, self::HISTORY)) {
+            self::keep($post_id, $history);
+        }
         $post    = get_post($post_id);
         return [
             'modified' => (string) $post->post_modified,
@@ -70,20 +84,73 @@ final class Beaver_Pages_Store
             'blocks'   => $saved['blocks'],
             'media'    => (object) self::media([$values, $saved]),
             'posts'    => (object) self::posts($saved['blocks']),
-            'restore'  => $last ? wp_date('j M Y, H:i', (int) $last['time']) : '',
+            'versions' => array_reverse(array_map(static fn($h) => [
+                'id'   => self::version_id($h),
+                'when' => wp_date('j M Y, H:i', (int) ($h['time'] ?? 0)),
+                'who'  => (string) (get_userdata((int) ($h['user'] ?? 0))->display_name ?? ''),
+                'back' => ! empty($h['back']),
+            ], $history)),
+            'typed'    => self::typed($post_id, $saved),
         ];
     }
 
-    /** Photos named anywhere in some content: id => small and large address. */
+    /**
+     * Words typed in the text box of WordPress on a page made here, after the last publish: visitors do not see them, and
+     * the next publish writes over them. [] = none.
+     */
+    private static function typed(int $post_id, array $saved): array
+    {
+        $was = (string) get_post_meta($post_id, self::TEXT, true);
+        if ($was === '' || ! $saved['blocks'] || ! self::is_new_kind($post_id) || $was === self::text_print($post_id)) {
+            return [];
+        }
+        $now = Beaver_Pages_Html::plain(wp_strip_all_tags(Beaver_Pages_Page::copy($saved, $post_id)));
+        $out = [];
+        foreach ((array) preg_split('~<!--.*?-->|</?(?:p|div|h[1-6]|li|ul|ol|dl|dt|dd|table|tr|td|th|blockquote|figure|figcaption|section|details|summary|br|span|small|b|a)\b[^>]*>|\n~is', (string) get_post_field('post_content', $post_id, 'raw')) as $t) {
+            $t = Beaver_Pages_Html::plain(wp_strip_all_tags((string) $t));
+            if (mb_strlen($t) > 1 && ! str_contains($now, $t)) {
+                $out[$t] = mb_substr($t, 0, 400);
+            }
+        }
+        return array_slice(array_values($out), 0, 20);
+    }
+
+    /** Only the words: the addresses in the text change when a site moves. */
+    private static function text_print(int $post_id): string
+    {
+        return md5(Beaver_Pages_Html::plain(wp_strip_all_tags((string) get_post_field('post_content', $post_id, 'raw'))));
+    }
+
+    /** Photos named anywhere in some content: id => small and large address, description. */
     public static function media(array $data): array
     {
         $out = [];
+        self::prime($data);
         array_walk_recursive($data, static function ($id) use (&$out): void {
             if (is_int($id) && $id > 0 && ! isset($out[$id]) && wp_attachment_is_image($id)) {
-                $out[$id] = ['thumb' => (string) wp_get_attachment_image_url($id, 'medium'), 'url' => (string) wp_get_attachment_image_url($id, 'large')];
+                $out[$id] = ['thumb' => (string) wp_get_attachment_image_url($id, 'medium'), 'url' => (string) wp_get_attachment_image_url($id, 'large'), 'alt' => trim((string) get_post_meta($id, '_wp_attachment_image_alt', true))];
             }
         });
         return $out;
+    }
+
+    /** Load all photos and posts named in some content with two questions to the database, not two for each. */
+    public static function prime(array $data): void
+    {
+        $ids = [];
+        array_walk_recursive($data, static function ($id) use (&$ids): void {
+            if (is_int($id) && $id > 0) {
+                $ids[$id] = $id;
+            }
+        });
+        if (count($ids) < 2) {
+            return;
+        }
+        _prime_post_caches(array_values($ids), false, true);
+        $photos = array_filter(array_map(static fn($id) => get_post_type($id) === 'attachment' ? 0 : (int) get_post_meta($id, '_thumbnail_id', true), $ids));
+        if (count($photos) > 1) {
+            _prime_post_caches(array_values(array_unique($photos)), false, true);
+        }
     }
 
     /** Tours, places... chosen in sections: id => title and photo. */
@@ -149,10 +216,22 @@ final class Beaver_Pages_Store
         try {
             if (is_int($post_id) && $post_id) {
                 clean_post_cache($post_id);
+                self::fresh(self::UNDO . $post_id);
             }
             return $run();
         } finally {
             $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $name));
+        }
+    }
+
+    /** The next get_option() asks the database, also when this request has read (or missed) it before. */
+    public static function fresh(string $option): void
+    {
+        wp_cache_delete($option, 'options');
+        $no = wp_cache_get('notoptions', 'options');
+        if (is_array($no) && isset($no[$option])) {
+            unset($no[$option]);
+            wp_cache_set('notoptions', $no, 'options');
         }
     }
 
@@ -169,13 +248,51 @@ final class Beaver_Pages_Store
                 remove_filter($hook, 'wp_filter_post_kses');
             }
         }
+        self::$writing = true;
         try {
             wp_update_post($post);
         } finally {
+            self::$writing = false;
             foreach ($off as $hook) {
                 add_filter($hook, 'wp_filter_post_kses');
             }
         }
+    }
+
+    /** This plugin itself is saving a post now. */
+    private static bool $writing = false;
+
+    /**
+     * Somebody typed old words again in wp-admin, after a publish had changed them in the text itself: that is what they
+     * want now, so the change must not be made once more. (tidy() does this too, but only when the page was opened in the
+     * editor after the publish.)
+     */
+    public static function typed_again(int $post_id, string $now, string $before): void
+    {
+        if (self::$writing || $now === $before || ! metadata_exists('post', $post_id, Beaver_Pages_Page::META)) {
+            return;
+        }
+        $now    = Beaver_Pages_Html::plain(wp_strip_all_tags($now));
+        $before = Beaver_Pages_Html::plain(wp_strip_all_tags($before));
+        $left   = static function (array $page) use ($now, $before): array {
+            $page['x'] = array_filter($page['x'], static function ($x) use ($now, $before): bool {
+                $old = Beaver_Pages_Html::plain((string) $x['o']);
+                return empty($x['s']) || $old === '' || str_contains($before, $old) || ! str_contains($now, $old);
+            });
+            return $page;
+        };
+        $page = Beaver_Pages_Page::saved($post_id);
+        if (count($left($page)['x']) === count($page['x'])) {
+            return;
+        }
+        self::alone($post_id, static function () use ($post_id, $left): void {
+            $page = $left(Beaver_Pages_Page::saved($post_id));
+            if ($page['x'] || $page['blocks'] || $page['layout'] !== null) {
+                update_post_meta($post_id, Beaver_Pages_Page::META, wp_slash((string) wp_json_encode($page, self::JSON)));
+            } else {
+                delete_post_meta($post_id, Beaver_Pages_Page::META);
+            }
+        });
     }
 
     /** Fingerprints of stored values, to see later whether somebody changed them. */
@@ -189,9 +306,30 @@ final class Beaver_Pages_Store
         return $out;
     }
 
+    /**
+     * The undo copies. An option for each page, never loaded by itself: WordPress reads all fields of a page for every
+     * visitor, and these can be larger than everything else together.
+     */
     private static function history(int $post_id): array
     {
-        return array_values(array_filter((array) get_post_meta($post_id, self::HISTORY, true), static fn($h) => is_array($h) && ! empty($h['metas'])));
+        $h = metadata_exists('post', $post_id, self::HISTORY) ? get_post_meta($post_id, self::HISTORY, true) : get_option(self::UNDO . $post_id, []);
+        return array_values(array_filter((array) $h, static fn($h) => is_array($h) && ! empty($h['metas'])));
+    }
+
+    private static function keep(int $post_id, array $history): void
+    {
+        $history = array_slice($history, -self::KEEP);
+        update_option(self::UNDO . $post_id, $history, false);
+        if (maybe_serialize(get_option(self::UNDO . $post_id)) !== maybe_serialize($history)) {
+            delete_option(self::UNDO . $post_id); // too big for the database: no undo rather than a wrong one
+        }
+        delete_post_meta($post_id, self::HISTORY);
+    }
+
+    /** The page is deleted for good. */
+    public static function gone(int $post_id): void
+    {
+        delete_option(self::UNDO . $post_id);
     }
 
     /** Write meta (null = remove; '@post_title' and '@post_content' = the post itself) and return what was there before. */
@@ -218,6 +356,16 @@ final class Beaver_Pages_Store
         return $before;
     }
 
+    /**
+     * A stored text with everything covered that visitors do not read as words: tags with their attributes, comments, scripts,
+     * styles, shortcodes. Every letter keeps its place.
+     */
+    private static function covered(string $v): string
+    {
+        $out = preg_replace_callback('~<!--.*?(?:-->|\z)|<(script|style|textarea|template|noscript|iframe|svg|title|xmp|noembed|noframes)\b.*?(?:</\1\s*>|\z)|</?[a-z](?:[^>"\']++|"[^"]*+(?:"|\z)|\'[^\']*+(?:\'|\z))*+(?:>|\z)|<[!?][^>]*+>?|\[/?[a-z][^\]]*+\]~is', static fn($m) => str_repeat("\x01", strlen($m[0])), $v);
+        return is_string($out) ? $out : '';
+    }
+
     /** Where a coded text lives in this page's own content: ['key' => new value] ([] = nowhere, or in several places). */
     private static function source(int $post_id, string $old, string $new, array $metas): array
     {
@@ -235,7 +383,10 @@ final class Beaver_Pages_Store
                 $all[$k] = array_key_exists($k, $metas) ? (string) (is_scalar($metas[$k]) ? $metas[$k] : '') : $v[0];
             }
         }
-        foreach (['post_title', 'post_content'] as $k) {
+        // A page builder shows its own data; the page's text is then a copy that nobody sees. Changing it would only make
+        // WordPress keep one more version with the whole builder page in it, and drop an older one that somebody may need.
+        $built = get_post_meta($post_id, '_elementor_edit_mode', true) === 'builder' || get_post_meta($post_id, '_fl_builder_enabled', true) || get_post_meta($post_id, '_bricks_editor_mode', true) === 'bricks';
+        foreach ($built ? ['post_title'] : ['post_title', 'post_content'] as $k) {
             $all['@' . $k] = (string) ($metas['@' . $k] ?? get_post_field($k, $post_id, 'raw'));
         }
         $hits = [];
@@ -247,10 +398,16 @@ final class Beaver_Pages_Store
         if (! $hits && mb_strlen($old) >= 20) {
             // In a longer text: the words as typed, or as the visual editor stores them. Only a whole piece between tags or
             // line ends, as the page shows it: the same words in the middle of a sentence are another text.
+            $code = current_user_can('unfiltered_html');
             foreach ($all as $k => $v) {
+                if (! $code && preg_match('/<(?:script|style)\b/i', $v)) {
+                    continue; // WordPress would not let this person save a text with code in it: the change list holds the new words
+                }
+                $see = strpbrk($v, '<[') === false ? $v : self::covered($v);
                 foreach (array_unique([$old, esc_html($old), str_replace('&#039;', "'", esc_html($old)), str_replace("\u{2019}", "'", $old)]) as $form) {
-                    if (substr_count($v, $form) === 1 && preg_match('/(?:^|[>\]\n])\s*' . preg_quote($form, '/') . '\s*(?:$|[<\[\n])/uD', $v)) {
-                        $hits[$k] = str_replace($form, str_contains($v, '<') ? esc_html($new) : $new, $v);
+                    $at = strpos($see, $form);
+                    if ($at !== false && substr_count($v, $form) === 1 && preg_match('/(?:^|[\x01\n])\s*' . preg_quote($form, '/') . '\s*(?:$|[\x01\n])/uD', $see)) {
+                        $hits[$k] = substr_replace($v, str_contains($v, '<') ? esc_html($new) : $new, $at, strlen($form));
                         break;
                     }
                 }
@@ -272,7 +429,7 @@ final class Beaver_Pages_Store
         $page  = Beaver_Pages_Page::merge(Beaver_Pages_Page::saved($post_id), $state);
         foreach ($page['x'] as $k => $x) {
             unset($page['x'][$k]['g']);
-            if ((is_string($x['v']) && $x['v'] === (string) $x['o']) || $x['v'] === '') {
+            if ((is_string($x['v']) && $x['v'] === (string) $x['o']) || $x['v'] === '' || ($k === Beaver_Pages_Head::IMAGE && ! $x['v'])) {
                 unset($page['x'][$k]); // back to the coded words
             } elseif ($alive !== null && ! in_array((string) $k, $alive, true)) {
                 // Words the page does not show now. Changed at their source too: done. Others may come back: they wait.
@@ -318,12 +475,9 @@ final class Beaver_Pages_Store
         }
         // A page that was never on the site has nothing to go back to, unless it had words of its own.
         if (! $first || trim((string) ($before['@post_content'] ?? '')) !== '') {
-            $history   = self::history($post_id);
-            $history[] = ['time' => time(), 'user' => get_current_user_id(), 'metas' => $before, 'after' => self::prints($post_id, array_keys($before))];
-            if (! update_post_meta($post_id, self::HISTORY, wp_slash(array_slice($history, -self::KEEP)))) {
-                delete_post_meta($post_id, self::HISTORY); // too big for the database: no undo rather than a wrong one
-            }
+            self::remember($post_id, $before);
         }
+        self::wrote($post_id);
         delete_post_meta($post_id, self::DRAFT);
         do_action('beaver_pages_published', $post_id, $state);
         return true;
@@ -357,7 +511,7 @@ final class Beaver_Pages_Store
             $n       = count($history) - 1;
             if (isset($history[$n]['after'][Beaver_Pages_Page::META])) {
                 $history[$n]['after'] = array_merge($history[$n]['after'], self::prints($post_id, [Beaver_Pages_Page::META]));
-                update_post_meta($post_id, self::HISTORY, wp_slash($history));
+                self::keep($post_id, $history);
             }
         });
     }
@@ -370,20 +524,51 @@ final class Beaver_Pages_Store
         return $after && array_diff_assoc($after, self::prints($post_id, array_keys($after)));
     }
 
-    /** Put back what the last publish replaced. */
-    public static function restore(int $post_id): bool
+    /** Keep what was replaced, so that it can come back. $back: it was replaced by an earlier version. */
+    private static function remember(int $post_id, array $before, bool $back = false): void
+    {
+        $history   = self::history($post_id);
+        $history[] = ['id' => wp_generate_password(10, false), 'time' => time(), 'user' => get_current_user_id(), 'metas' => $before, 'after' => self::prints($post_id, array_keys($before))] + ($back ? ['back' => 1] : []);
+        self::keep($post_id, $history);
+    }
+
+    /** The text of a page made here is now what this plugin wrote. */
+    private static function wrote(int $post_id): void
+    {
+        if (self::is_new_kind($post_id)) {
+            update_post_meta($post_id, self::TEXT, self::text_print($post_id));
+        }
+    }
+
+    private static function version_id(array $h): string
+    {
+        return (string) ($h['id'] ?? $h['time'] ?? '');
+    }
+
+    /** The page as it was before one of the kept publishes: name => value (null = there was none). '' = the last one. Null = not there. */
+    public static function version(int $post_id, string $id = ''): ?array
     {
         $history = self::history($post_id);
-        $last    = array_pop($history);
-        if (! $last) {
+        $from    = $id === '' ? count($history) - 1 : array_search($id, array_map([self::class, 'version_id'], $history), true);
+        if ($from === false || $from < 0) {
+            return null;
+        }
+        $metas = [];
+        foreach (array_slice($history, (int) $from) as $h) { // each one holds only what it changed; the oldest says how it was then
+            $metas += $h['metas'];
+        }
+        return $metas;
+    }
+
+    /** Put an earlier version back. What it replaces is kept too, so going back can be undone. */
+    public static function restore(int $post_id, string $id = ''): bool
+    {
+        $metas = self::version($post_id, $id);
+        if ($metas === null) {
             return false;
         }
-        self::write($post_id, $last['metas']);
-        if ($history) {
-            update_post_meta($post_id, self::HISTORY, wp_slash($history));
-        } else {
-            delete_post_meta($post_id, self::HISTORY);
-        }
+        self::remember($post_id, self::write($post_id, $metas), true);
+        self::wrote($post_id);
         delete_post_meta($post_id, self::DRAFT);
         return true;
     }

@@ -3,7 +3,7 @@
  * Plugin Name: Beaver Pages
  * Plugin URI: https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-pages
  * Description: A light visual page editor for hand-coded sites. Click the words or photos of any page to change them, move or hide its sections, add new ones in the site's own look, make new pages. Pages without changes cost visitors nothing.
- * Version: 0.4.1
+ * Version: 0.5.1
  * Requires at least: 6.2
  * Requires PHP: 8.0
  * Author: Digital Beaver
@@ -19,7 +19,9 @@
  *   includes/class-blocks.php  the sections that can be added; class-look.php: the site's fonts and colours for them;
  *                              class-css.php: their styles, only what a page uses
  *   includes/class-ask.php     the enquiry form; class-saved.php: sections to use again and to carry to another site;
- *                              class-head.php: title and description for Google
+ *                              class-head.php: title, description and share photo; class-lang.php: words without a translation
+ *   includes/class-cache.php   pages that show a card of a post follow when that post changes
+ *   includes/class-ai.php      "Rewrite": asks the connected AI services; class-voices.php: who writes, and how
  *   includes/class-store.php   drafts, publish, restore, new pages; class-rest.php, class-editor.php: the editor
  */
 
@@ -78,10 +80,27 @@ add_action('wp_head', static function (): void {
 add_action('admin_post_beaver_pages_ask', static fn() => Beaver_Pages_Ask::receive());
 add_action('admin_post_nopriv_beaver_pages_ask', static fn() => Beaver_Pages_Ask::receive());
 
+add_action('beaver_pages_mail_again', static fn($id, $time = 1) => Beaver_Pages_Ask::again((int) $id, (int) $time), 10, 2);
+add_filter('wp_privacy_personal_data_exporters', static fn(array $l): array => $l + ['beaver-pages' => ['exporter_friendly_name' => BEAVER_PAGES_NAME . ': enquiries', 'callback' => [Beaver_Pages_Ask::class, 'export']]]);
+add_filter('wp_privacy_personal_data_erasers', static fn(array $l): array => $l + ['beaver-pages' => ['eraser_friendly_name' => BEAVER_PAGES_NAME . ': enquiries', 'callback' => [Beaver_Pages_Ask::class, 'erase']]]);
+
+/** A tour, lodge or article was saved, hidden or deleted: pages that show its card (class-cache.php). */
+foreach (['save_post', 'trashed_post', 'untrashed_post', 'before_delete_post'] as $bp_hook) {
+    add_action($bp_hook, static function ($id): void {
+        if (! wp_is_post_revision($id) && ! wp_is_post_autosave($id)) {
+            Beaver_Pages_Cache::changed((int) $id);
+        }
+    }, 99);
+}
+unset($bp_hook);
+add_action('post_updated', static fn($id, $now, $before) => Beaver_Pages_Store::typed_again((int) $id, (string) $now->post_content, (string) $before->post_content), 10, 3);
+add_action('deleted_post', static fn($id) => Beaver_Pages_Store::gone((int) $id));
+
 /* ---- The people who edit ---- */
 add_action('init', static function (): void {
     if (is_user_logged_in() && current_user_can('edit_pages')) {
         Beaver_Pages_Rest::init();
         Beaver_Pages_Editor::init();
+        Beaver_Pages_Ask::watch();
     }
 }, 1);

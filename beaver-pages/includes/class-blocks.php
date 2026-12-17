@@ -50,12 +50,18 @@ final class Beaver_Pages_Blocks
         return self::LIVE[$name] ?? (str_starts_with($name, 'own_') ? [substr($name, 4), '', $name === 'own_product' ? 'shop_price' : 'excerpt'] : null);
     }
 
+    /** A section with cards of one of those types that has hardly any posts: not offered, but kept where it is used. */
+    public static function few(string $name): bool
+    {
+        return str_starts_with($name, 'own_') && post_type_exists(substr($name, 4)) && (int) wp_count_posts(substr($name, 4))->publish < 2;
+    }
+
     /** Content types of this site that have no section above: projects, services, team, products... */
     private static function others(): array
     {
         $out = [];
         foreach (get_post_types(['public' => true], 'objects') as $t) {
-            if (! in_array($t->name, array_merge(['page', 'attachment', 'elementor_library', 'e-floating-buttons', 'testimonial'], array_column(self::LIVE, 0)), true) && is_post_type_viewable($t) && (int) wp_count_posts($t->name)->publish > 1) {
+            if (! in_array($t->name, array_merge(['page', 'attachment', 'elementor_library', 'e-floating-buttons', 'testimonial'], array_column(self::LIVE, 0)), true) && is_post_type_viewable($t)) {
                 $out[$t->name] = html_entity_decode((string) $t->labels->name, ENT_QUOTES, 'UTF-8');
             }
         }
@@ -126,7 +132,7 @@ final class Beaver_Pages_Blocks
                 'ask'   => ['type' => 'checkbox', 'label' => 'Also ask for', 'choices' => array_map(static fn($q) => str_replace(' (optional)', '', $q[0]), Beaver_Pages_Ask::extra())],
                 'send'  => $text('Words on the button'), 'small' => $text('Small line under the button (optional)'), 'thanks' => $area('What people see after sending'),
                 'whatsapp' => ['type' => 'text', 'label' => 'WhatsApp number (optional)', 'help' => 'With the country code, for example +255 7... Empty = no WhatsApp button.'], 'wa_text' => $text('Words on the WhatsApp button'),
-            ] + (Beaver_Pages_Ask::engine() ? [] : ['to' => ['type' => 'text', 'label' => 'Send enquiries to this email', 'help' => 'Empty = ' . get_option('admin_email') . ' (the email in WordPress, Settings). Every enquiry is also kept under Beaver Pages, Enquiries.']]),
+            ] + (Beaver_Pages_Ask::engine() ? [] : ['to' => ['type' => 'text', 'label' => 'Send enquiries to this email', 'help' => 'Needed before the page can be published. Every enquiry is also kept under Beaver Pages, Enquiries.']]),
                 'start' => ['title' => 'Plan your trip with us', 'intro' => 'Tell us your dates, the places you have in mind and who is coming.', 'image' => '@photo0', 'ask' => array_keys(Beaver_Pages_Ask::extra()), 'send' => 'Send my message', 'small' => 'We use your details only to answer you.', 'thanks' => 'Thank you. We have your message and will write back to you.', 'whatsapp' => '@whatsapp', 'wa_text' => 'Write on WhatsApp']],
 
             'facts' => ['label' => 'Key facts', 'group' => 'Trips', 'sub' => $bg + ['items' => $list('Facts', 'Add fact', 6, ['icon' => $icon, 'label' => $text('Name'), 'value' => $text('Fact')])],
@@ -222,7 +228,11 @@ final class Beaver_Pages_Blocks
         return $url;
     }
 
-    public static function clean(array $blocks): array
+    /**
+     * $kept gives the sections that are stored: uid => section. One whose type is not there now (its plugin or theme is switched
+     * off for a while) stays as it was stored, whatever was sent: it shows again when the type is back.
+     */
+    public static function clean(array $blocks, ?callable $kept = null): array
     {
         $out  = [];
         $seen = [];
@@ -232,7 +242,15 @@ final class Beaver_Pages_Blocks
         foreach (array_slice($blocks, 0, self::MAX) as $b) {
             $uid  = is_array($b) ? (string) preg_replace('/[^A-Za-z0-9_-]/', '', is_scalar($b['uid'] ?? null) ? (string) $b['uid'] : '') : '';
             $type = self::types()[is_array($b) && is_scalar($b['type'] ?? null) ? (string) $b['type'] : ''] ?? null;
-            if ($uid === '' || isset($seen[$uid]) || ! $type) {
+            if ($uid === '' || isset($seen[$uid])) {
+                continue;
+            }
+            if (! $type) {
+                $old = $kept ? ($kept()[$uid] ?? null) : null;
+                if ($old && is_scalar($b['type'] ?? null) && (string) $old['type'] === (string) $b['type']) {
+                    $seen[$uid] = true;
+                    $out[]      = ['uid' => $uid, 'type' => (string) $old['type'], 'data' => $old['data']];
+                }
                 continue;
             }
             $seen[$uid] = true;

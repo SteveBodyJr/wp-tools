@@ -20,7 +20,7 @@
     eye: 'M3 12s3-7 9-7 9 7 9 7-3 7-9 7-9-7-9-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', off: 'M4 4l16 16M9.5 5.4A9.8 9.8 0 0 1 12 5c6 0 9 7 9 7a15 15 0 0 1-2.6 3.6M6.2 6.6A15 15 0 0 0 3 12s3 7 9 7a9 9 0 0 0 4.4-1.1',
     del: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', dup: 'M8 8h12v12H8zM16 8V4H4v12h4', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', next: 'M9 5l7 7-7 7',
     link: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 6 6l1-1', list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
-    layers: 'M4 5h16v5H4zM4 14h16v5H4z', page: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', pages: 'M8 3h12v14H8zM16 17v4H4V7h4', wp: 'M4 12h12M11 7l5 5-5 5M14 4h6v16h-6', keep: 'M6 3h12v18l-6-4-6 4z', paste: 'M9 4H5v17h14V4h-4M9 2.500h6V6H9zM12 10v7M8.500 13.500h7', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16.500 16.500 21 21',
+    layers: 'M4 5h16v5H4zM4 14h16v5H4z', side: 'M3 5h18v14H3zM15 5v14', pen: 'M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19zM14 6.500l3.500 3.500M13 20h7', page: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', pages: 'M8 3h12v14H8zM16 17v4H4V7h4', wp: 'M4 12h12M11 7l5 5-5 5M14 4h6v16h-6', keep: 'M6 3h12v18l-6-4-6 4z', paste: 'M9 4H5v17h14V4h-4M9 2.500h6V6H9zM12 10v7M8.500 13.500h7', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16.500 16.500 21 21',
   };
   const icon = (n) => { const s = h('span', { class: 'bp-i', 'aria-hidden': 'true' }); s.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + PATHS[n] + '"/></svg>'; return s; };
   const ib = (n, label, onclick, at) => h('button', Object.assign({ type: 'button', class: 'bp-ib', title: label, 'aria-label': label, onclick }, at || {}), icon(n));
@@ -50,14 +50,14 @@
     d.showModal();
     return () => d.close();
   };
-  const confirmBox = (title, text, yes, run, red) => { const close = dialog(title, [h('p', {}, text), h('div', { class: 'bp-dlg__f' }, bt('Cancel', '', () => close()), bt(yes, red ? 'bp-b--red' : 'bp-b--main', () => { close(); run(); }))]); };
+  const confirmBox = (title, text, yes, run, red) => { const close = dialog(title, [...(Array.isArray(text) ? text : [h('p', {}, text)]), h('div', { class: 'bp-dlg__f' }, bt('Cancel', '', () => close()), bt(yes, red ? 'bp-b--red' : 'bp-b--main', () => { close(); run(); }))]); };
   /** One line to fill in. `done` may return a promise; the box stays open while it runs. */
   const ask = (title, o, done) => {
     const i = h('input', { type: 'text', list: o.list, value: o.value || '', placeholder: o.hint || '', 'aria-label': title });
     const go = async () => { ok.disabled = true; try { await done(i.value.trim()); close(); } catch (e) { toast(e.message); ok.disabled = false; } };
     const ok = bt(o.yes || 'Use', 'bp-b--main', go);
     i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ok.disabled) go(); });
-    const close = dialog(title, [o.note ? h('p', {}, o.note) : null, i, h('div', { class: 'bp-dlg__f' }, bt('Cancel', '', () => close()), ok)]);
+    const close = dialog(title, [o.note ? h('p', {}, o.note) : null, i, h('div', { class: 'bp-dlg__f' }, bt(o.no || 'Cancel', '', () => close()), ok)]);
     i.select();
   };
   const toasts = h('div', { class: 'bp-toast', role: 'status' });
@@ -100,7 +100,8 @@
   };
   const thumb = (name) => '<svg viewBox="0 0 120 72" aria-hidden="true">' + (THUMB[name] || (/^own_/.test(name) ? THUMB.cards : THUMB.free)) + '</svg>';
 
-  const rail = (items) => h('nav', { class: 'bp-rail', 'aria-label': 'Editor' }, h('a', { class: 'bp-mark', href: M.pages, title: 'All pages', 'aria-label': 'All pages', html: '<svg viewBox="0 0 96 96" width="36" height="36" aria-hidden="true"><path fill="#fff" d="M33 4h41a10 10 0 0 1 10 10v58a10 10 0 0 1-10 10h-1V33L54 14H23a10 10 0 0 1 10-10z"/><path fill="#72aee6" fill-rule="evenodd" d="M20 19h31v9a10 10 0 0 0 10 10h7v44a10 10 0 0 1-10 10H20a8 8 0 0 1-8-8V27a8 8 0 0 1 8-8zM26.35 44.92H34.68V84.12H26.35C25 84.12 23.9 83.02 23.9 81.67V47.37C23.9 46.02 25 44.92 26.35 44.92ZM37.62 44.92H48.89C53.9 44.92 57.95 48.98 57.95 53.98C57.95 58.99 53.9 63.05 48.89 63.05H37.62V44.92ZM48.4 51.05C46.78 51.04 45.46 52.36 45.46 53.98C45.46 55.61 46.78 56.93 48.4 56.92C50.02 56.92 51.34 55.61 51.34 53.98C51.34 52.36 50.02 51.05 48.4 51.05ZM37.62 65.99H52.08C57.08 65.99 61.14 70.05 61.14 75.06C61.14 80.06 57.08 84.12 52.08 84.12H37.62V65.99ZM56 20l11 12.5h-7a4 4 0 0 1-4-4z"/></svg>' }), items);
+  const mark = () => h('a', { class: 'bp-mark', href: M.pages, title: 'All pages', 'aria-label': 'All pages', html: '<svg viewBox="0 0 96 96" width="30" height="30" aria-hidden="true"><path fill="#1d2327" d="M33 4h41a10 10 0 0 1 10 10v58a10 10 0 0 1-10 10h-1V33L54 14H23a10 10 0 0 1 10-10z"/><path fill="#2271b1" fill-rule="evenodd" d="M20 19h31v9a10 10 0 0 0 10 10h7v44a10 10 0 0 1-10 10H20a8 8 0 0 1-8-8V27a8 8 0 0 1 8-8zM26.35 44.92H34.68V84.12H26.35C25 84.12 23.9 83.02 23.9 81.67V47.37C23.9 46.02 25 44.92 26.35 44.92ZM37.62 44.92H48.89C53.9 44.92 57.95 48.98 57.95 53.98C57.95 58.99 53.9 63.05 48.89 63.05H37.62V44.92ZM48.4 51.05C46.78 51.04 45.46 52.36 45.46 53.98C45.46 55.61 46.78 56.93 48.4 56.92C50.02 56.92 51.34 55.61 51.34 53.98C51.34 52.36 50.02 51.05 48.4 51.05ZM37.62 65.99H52.08C57.08 65.99 61.14 70.05 61.14 75.06C61.14 80.06 57.08 84.12 52.08 84.12H37.62V65.99ZM56 20l11 12.5h-7a4 4 0 0 1-4-4z"/></svg>' });
+  const rail = (items) => h('nav', { class: 'bp-rail', 'aria-label': 'Editor' }, items);
 
-  window.BPUI = { h, icon, ib, bt, call, dialog, confirmBox, ask, toast, thumb, rail };
+  window.BPUI = { h, icon, ib, bt, call, dialog, confirmBox, ask, toast, thumb, mark, rail };
 })();

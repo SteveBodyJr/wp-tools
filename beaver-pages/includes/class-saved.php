@@ -13,6 +13,9 @@ final class Beaver_Pages_Saved
     private const OPTION = 'beaver_pages_saved';
     private const MAX    = 60;
     private const MARK   = 'BEAVER1:';
+    /** The biggest photo that is brought over: a small file can hold a photo that fills the memory of the server. */
+    private const BYTES  = 20 * MB_IN_BYTES;
+    private const PIXELS = 60000000;
     private const JSON   = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
     /** Photos that came from another site: meta with their first address, so a second time nothing is loaded twice. */
     private const FROM   = '_beaver_pages_from';
@@ -129,6 +132,10 @@ final class Beaver_Pages_Saved
         if (! $type) {
             return new WP_Error('type', 'This site does not have the section "' . sanitize_text_field(is_scalar($p['label'] ?? null) ? (string) $p['label'] : $p['type']) . '".', ['status' => 400]);
         }
+        // Somebody else wrote this, also when an administrator pastes it: only what may stand in a normal text.
+        array_walk_recursive($p['data'], static function (&$v): void {
+            $v = is_string($v) && preg_match('/<[a-z!\/?]/i', $v) ? trim(wp_kses_post((string) preg_replace('~<(script|style|iframe|svg|math|object|template)\b.*?(?:</\1\s*>|\z)~is', '', $v))) : $v;
+        });
         $here   = untrailingslashit($p['home']) === untrailingslashit(home_url());
         $photos = is_array($p['photos'] ?? null) ? $p['photos'] : [];
         $posts  = is_array($p['posts'] ?? null) ? $p['posts'] : [];
@@ -193,14 +200,15 @@ final class Beaver_Pages_Saved
     }
 
     /** An address inside the server's own network (cloud servers keep keys at 169.254.169.254). This site itself is fine. */
-    private static function inside(string $url): bool
+    public static function inside(string $url): bool
     {
         $host = strtolower(trim((string) wp_parse_url($url, PHP_URL_HOST), '[]'));
         if ($host === '') {
             return ! str_starts_with($url, '/');
         }
         if ($host === strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST))) {
-            return false;
+            $port = static fn(string $u): int => (int) (wp_parse_url($u, PHP_URL_PORT) ?: (str_starts_with(strtolower($u), 'https') ? 443 : 80));
+            return ! in_array($port($url), [80, 443, $port(home_url())], true); // another door of this server is not this site
         }
         $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (array) (gethostbynamel($host) ?: []);
         foreach ($ips as $ip) {
@@ -239,10 +247,41 @@ final class Beaver_Pages_Saved
             }
         };
         add_action('requests-requests.before_redirect', $stop);
+        // The name is looked up once: the address that was checked is the one that is asked, also when the name changes meanwhile.
+        $pin = static function ($curl): void {
+            $u    = (string) curl_getinfo($curl, CURLINFO_EFFECTIVE_URL);
+            $host = strtolower(trim((string) wp_parse_url($u, PHP_URL_HOST), '[]'));
+            if ($host === '' || $host === strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST))) {
+                return;
+            }
+            $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : (string) (gethostbynamel($host)[0] ?? '');
+            if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                throw new \WpOrg\Requests\Exception('This address is inside the server.', 'beaver_pages_inside');
+            }
+            if (! filter_var($host, FILTER_VALIDATE_IP)) {
+                $port = wp_parse_url($u, PHP_URL_PORT) ?: (str_starts_with(strtolower($u), 'https') ? 443 : 80);
+                curl_setopt($curl, CURLOPT_RESOLVE, [$host . ':' . $port . ':' . $ip]);
+            }
+        };
+        add_action('http_api_curl', $pin);
+        $less = static fn($a) => ['limit_response_size' => self::BYTES + 1] + (array) $a;
+        add_filter('http_request_args', $less);
+        $size = static function ($file) {
+            $path = (string) ($file['tmp_name'] ?? '');
+            $px   = $path !== '' ? @getimagesize($path) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors -- no photo: WordPress refuses it
+            if (is_array($file) && ((int) @filesize($path) > self::BYTES || ($px && $px[0] * $px[1] > self::PIXELS))) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+                $file['error'] = 'This photo is too big.';
+            }
+            return $file;
+        };
+        add_filter('wp_handle_sideload_prefilter', $size);
         try {
             $id = media_sideload_image($url, 0, sanitize_text_field($s('title')), 'id');
         } finally {
             remove_action('requests-requests.before_redirect', $stop);
+            remove_action('http_api_curl', $pin);
+            remove_filter('http_request_args', $less);
+            remove_filter('wp_handle_sideload_prefilter', $size);
         }
         if (is_wp_error($id) || ! wp_attachment_is_image((int) $id)) {
             return 0;

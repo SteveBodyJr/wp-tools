@@ -1,5 +1,5 @@
 <?php
-/** Saving: /wp-json/beaver-pages/v1/<page>/draft | publish | restore | page | hide, /new, /look and small look-ups. */
+/** Saving: /wp-json/beaver-pages/v1/<page>/draft | publish | restore | page | hide | words | rewrite, /new, /look, /alt, /ai (settings of class-ai.php) and small look-ups. */
 
 if (! defined('ABSPATH')) {
     exit;
@@ -12,12 +12,14 @@ final class Beaver_Pages_Rest
         add_action('rest_api_init', static function (): void {
             $can = static fn(WP_REST_Request $r): bool => Beaver_Pages_Store::can((int) $r['id']);
             $pub = static fn(WP_REST_Request $r): bool => $can($r) && current_user_can(get_post_type_object(get_post_type((int) $r['id']))->cap->publish_posts);
-            foreach (['draft' => $can, 'publish' => $pub, 'restore' => $pub, 'page' => $pub, 'hide' => $pub] as $name => $perm) {
+            foreach (['draft' => $can, 'words' => $can, 'rewrite' => $can, 'publish' => $pub, 'restore' => $pub, 'page' => $pub, 'hide' => $pub] as $name => $perm) {
                 register_rest_route('beaver-pages/v1', '/(?P<id>\d+)/' . $name, ['methods' => 'POST', 'callback' => [self::class, $name], 'permission_callback' => $perm]);
             }
+            register_rest_route('beaver-pages/v1', '/alt', ['methods' => 'POST', 'callback' => [self::class, 'alt'], 'permission_callback' => static fn(WP_REST_Request $r): bool => is_numeric($r['id']) && wp_attachment_is_image((int) $r['id']) && current_user_can('edit_post', (int) $r['id'])]);
+            register_rest_route('beaver-pages/v1', '/ai', ['methods' => 'POST', 'callback' => [self::class, 'ai'], 'permission_callback' => static fn(): bool => current_user_can('manage_options')]);
             $any  = static fn(): bool => current_user_can('edit_pages');
             $site = static fn(): bool => current_user_can('publish_pages'); // the look is for every page
-            foreach (['find' => 'GET', 'from' => 'GET', 'new' => 'POST', 'look' => 'POST', 'saved' => 'POST', 'export' => 'POST', 'import' => 'POST'] as $name => $how) {
+            foreach (['find' => 'GET', 'from' => 'GET', 'pages' => 'GET', 'links' => 'GET', 'new' => 'POST', 'look' => 'POST', 'saved' => 'POST', 'export' => 'POST', 'import' => 'POST'] as $name => $how) {
                 register_rest_route('beaver-pages/v1', '/' . $name, ['methods' => $how, 'callback' => [self::class, $name === 'new' ? 'create' : $name], 'permission_callback' => $name === 'look' || $name === 'saved' ? $site : $any]);
             }
         });
@@ -91,6 +93,10 @@ final class Beaver_Pages_Rest
         if (Beaver_Pages_Store::is_empty($state) && ! in_array(get_post_status($id), ['draft', 'pending'], true)) {
             return new WP_Error('empty', 'There is nothing to publish.', ['status' => 400]);
         }
+        $nowhere = Beaver_Pages_Ask::nowhere(Beaver_Pages_Page::merge(Beaver_Pages_Page::saved($id), $state));
+        if ($nowhere) {
+            return new WP_Error('mail', 'The enquiry form has no email address to send the messages to. Select the form and fill in "Send enquiries to this email".', ['status' => 400]);
+        }
         $check = Beaver_Pages_Engine::check([$state['f'], array_column($state['x'], 'v'), $state['blocks']]);
         if (! Beaver_Pages_Store::publish($id, $state, self::l($r, 'alive'), self::l($r, 'own') ?? [], self::s($r, 'name'))) {
             return new WP_Error('store', 'The database did not take these changes, so nothing was published. Your draft is still here.', ['status' => 500]);
@@ -105,11 +111,52 @@ final class Beaver_Pages_Rest
             if (empty($r['force']) && Beaver_Pages_Store::changed_since($id)) {
                 return new WP_Error('later', 'This page was also changed in WordPress after that publish.', ['status' => 409]);
             }
-            if (! Beaver_Pages_Store::restore($id)) {
+            if (! Beaver_Pages_Store::restore($id, self::s($r, 'version'))) {
                 return new WP_Error('none', 'There is no earlier version to bring back.', ['status' => 400]);
             }
             return ['content' => Beaver_Pages_Store::content($id)];
         });
+    }
+
+    /** Which of these texts have no translation yet (class-lang.php). */
+    public static function words(WP_REST_Request $r): array
+    {
+        return ['missing' => Beaver_Pages_Lang::missing(is_array($r['texts']) ? $r['texts'] : [])];
+    }
+
+    /** Other versions of some texts of this page (class-ai.php). Nothing is stored. */
+    public static function rewrite(WP_REST_Request $r)
+    {
+        return Beaver_Pages_Ai::rewrite(['page' => (int) $r['id']] + (array) $r->get_json_params());
+    }
+
+    /** The AI writing screen: do = save | test | models | learn. */
+    public static function ai(WP_REST_Request $r)
+    {
+        $id = self::s($r, 'id');
+        switch (self::s($r, 'do')) {
+            case 'test':
+                return Beaver_Pages_Ai::test($id);
+            case 'models':
+                $l = Beaver_Pages_Ai::models($id);
+                return is_wp_error($l) ? new WP_Error('models', $l->get_error_message(), ['status' => 400]) : ['models' => $l];
+            case 'learn':
+                return Beaver_Pages_Ai::learn(self::s($r, 'sample'));
+        }
+        return Beaver_Pages_Ai::save((array) $r->get_json_params());
+    }
+
+    /** The description of a photo that has none yet, kept in the photo library. */
+    public static function alt(WP_REST_Request $r)
+    {
+        $id  = (int) $r['id'];
+        $now = trim((string) get_post_meta($id, '_wp_attachment_image_alt', true));
+        $alt = mb_substr(sanitize_text_field(self::s($r, 'alt')), 0, 300);
+        if ($now === '' && $alt !== '') { // another one may be in use on other pages: changed in the library only
+            update_post_meta($id, '_wp_attachment_image_alt', wp_slash($alt));
+            $now = $alt;
+        }
+        return ['alt' => $now];
     }
 
     /** Name of the page; its address too, as long as it is not on the site (links keep working). */
@@ -128,12 +175,40 @@ final class Beaver_Pages_Rest
         return ['content' => Beaver_Pages_Store::content($id)];
     }
 
+    /** Who needs this page on the site ('' = nobody that is known). */
+    private static function needed(int $id): string
+    {
+        $why = [];
+        if ((int) get_option('wp_page_for_privacy_policy') === $id) {
+            $why[] = 'It is the privacy policy of this site.';
+        }
+        foreach (function_exists('wc_get_page_id') ? ['cart' => 'the cart', 'checkout' => 'the checkout', 'myaccount' => 'the customer accounts', 'terms' => 'the terms'] : [] as $k => $name) {
+            if ((int) wc_get_page_id($k) === $id) {
+                $why[] = 'The shop uses it for ' . $name . '.';
+            }
+        }
+        $menus = [];
+        foreach (get_posts(['post_type' => 'nav_menu_item', 'post_status' => 'publish', 'numberposts' => 20, 'meta_query' => [['key' => '_menu_item_object_id', 'value' => (string) $id], ['key' => '_menu_item_type', 'value' => 'post_type']]]) as $m) {
+            foreach ((array) wp_get_object_terms($m->ID, 'nav_menu', ['fields' => 'names']) as $n) {
+                $menus[(string) $n] = true;
+            }
+        }
+        if ($menus) {
+            $why[] = 'It is in the menu "' . html_entity_decode(implode('" and "', array_keys($menus)), ENT_QUOTES, 'UTF-8') . '": take it out there too, or visitors meet a dead link.';
+        }
+        return implode(' ', $why);
+    }
+
     /** Take a page off the site (it stays as a draft). */
     public static function hide(WP_REST_Request $r)
     {
         $id = (int) $r['id'];
         if ((int) get_option('page_on_front') === $id) {
             return new WP_Error('front', 'The homepage has to stay on the site.', ['status' => 400]);
+        }
+        $why = empty($r['force']) ? self::needed($id) : '';
+        if ($why !== '') {
+            return new WP_Error('needed', $why, ['status' => 409]);
         }
         Beaver_Pages_Store::save_post(['ID' => $id, 'post_status' => 'draft']);
         return ['content' => Beaver_Pages_Store::content($id)];
@@ -175,6 +250,19 @@ final class Beaver_Pages_Rest
         $types = array_values(array_filter(array_map('sanitize_key', explode(',', self::s($r, 'type'))), static fn($t) => post_type_exists($t) && is_post_type_viewable($t)));
         $ids   = $types ? get_posts(['post_type' => $types, 'post_status' => 'publish', 's' => sanitize_text_field(self::s($r, 'q')), 'numberposts' => 20, 'orderby' => 'title', 'order' => 'ASC', 'fields' => 'ids']) : [];
         return array_values(array_filter(array_map([Beaver_Pages_Store::class, 'card'], $ids)));
+    }
+
+    /** The screens hold the newest 500 of each kind; on a bigger site the rest is looked up by title. */
+    public static function pages(WP_REST_Request $r): array
+    {
+        $q = trim(sanitize_text_field(self::s($r, 'q')));
+        return ['list' => mb_strlen($q) < 2 ? [] : Beaver_Pages_Editor::listed($q)];
+    }
+
+    public static function links(WP_REST_Request $r): array
+    {
+        $q = trim(sanitize_text_field(self::s($r, 'q')));
+        return ['links' => mb_strlen($q) < 2 ? [] : Beaver_Pages_Editor::links($q)];
     }
 
     /** Where a card on the page comes from: its title and where to edit it. */

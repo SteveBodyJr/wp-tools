@@ -3,7 +3,7 @@ Contributors: digitalbeaver
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 8.0
-Stable tag: 0.4.1
+Stable tag: 0.5.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,37 @@ Click the words or photos of any page to change them, move or hide its sections,
 
 Deactivating shows every page as the theme makes it. Pages made with the plugin keep their words and photos as a simple page until it is active again.
 
+== External services ==
+
+Only when an administrator connects an AI service and somebody presses "Rewrite" (or tests a key): the texts to rewrite, the names of the site, the page and the section, and the instructions are sent to the connected service (Anthropic, OpenAI, Google, DeepSeek, Mistral, xAI, Groq, OpenRouter, or the address typed in). Their own terms apply.
+
 == Changelog ==
+
+= 0.5.1 =
+* Security: a person without the right to use code could change a line inside a script that an administrator had put in a page. Closed.
+* Security: a section pasted from another site is cleaned for administrators too. Its photos have a size limit and are loaded from the checked address only.
+* A section whose plugin was switched off for a while, or whose content type had only one post left, was deleted from the page at the next save. It stays now and comes back by itself.
+* Enquiry form: better limits against floods, real visitors behind Cloudflare are no longer blocked together, emails that fail are tried again and wp-admin says so, and the WordPress tools for personal data find the enquiries.
+* Pages with tour, lodge or article cards are cleared from the cache when one of those changes, so prices stay right.
+* Changes that could not be saved (power cut, no connection) are kept in the browser and offered the next time.
+* The undo copies are no longer loaded for visitors.
+* When the browser was closed right after Publish and somebody then typed the old words again in wp-admin, the page kept showing the published words. Fixed.
+* A page that the theme or a redirect plugin sends to another page says so in the editor, with a button to edit that other page.
+* Big sites: every page can be found, not only the newest 500. Photos are looked up with one question to the database.
+* The daily limit for AI also holds when many people click at the same moment.
+* Taking a page off the site warns when it is in a menu, is the privacy policy or is used by the shop.
+
+= 0.5.0 =
+* New look: one bar at the top and the page in nearly full width. The settings can be closed for the full width.
+* Rewrite: an AI writes other versions of a text or of a whole section. Choose who writes (safari expert, local host, mountain guide and others, or your own voice), what to change, and add your own wish.
+* Several AI services can be connected. When one fails, the next one takes over.
+* Publish says which new words have no translation yet (Beaver Press, TranslatePress).
+* Earlier versions: look at the page as it was before each of the last five publishes, and bring one back.
+* The enquiry form asks for an email address before the page is published.
+* Photo for shared links (WhatsApp, Facebook). A photo without a description asks for one.
+* The list of pages shows tours, articles and projects too, with filters.
+* Prices and days on Elementor trip cards, and words of guests in review widgets, are no longer offered for editing.
+* Pages made with Elementor no longer get extra revisions.
 
 = 0.4.1 =
 * Changing one text never changes another: words are only changed at their source when they stand once on the page and are a whole text there.

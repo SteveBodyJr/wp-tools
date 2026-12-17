@@ -1,7 +1,8 @@
 <?php
 /**
- * Title and description for Google (also used when the page is shared). They are two "words" of the page like any other:
- * change keys head~title and head~desc, so drafts, undo and going back work as for the rest.
+ * Title and description for Google (also used when the page is shared), and the photo of a shared link. They are "words" of
+ * the page like any other: change keys head~title, head~desc and head~image (a photo number, 0 = the site's own choice), so
+ * drafts, undo and going back work as for the rest.
  *
  * Written over whatever the theme or an SEO plugin printed. Themes of the African Travel Tour engine have own fields for
  * them (seo_meta_title, seo_meta_description): those get the same words, and when somebody changes them in wp-admin
@@ -16,6 +17,7 @@ final class Beaver_Pages_Head
 {
     public const TITLE  = 'head~title';
     public const DESC   = 'head~desc';
+    public const IMAGE  = 'head~image';
     private const FIELD = [self::TITLE => 'seo_meta_title', self::DESC => 'seo_meta_description'];
 
     public static function clean($v): string
@@ -28,15 +30,17 @@ final class Beaver_Pages_Head
     public static function apply(string $html, array $x): array
     {
         $end = stripos($html, '</head>');
-        $was = [self::TITLE => '', self::DESC => ''];
+        $was = [self::TITLE => '', self::DESC => '', self::IMAGE => ''];
         if ($end === false) {
             return [$html, $was];
         }
         $new = [];
-        foreach ($was as $k => $_) {
+        foreach ([self::TITLE, self::DESC] as $k) {
             $v       = $x[$k]['v'] ?? '';
             $new[$k] = is_string($v) ? self::clean($v) : '';
         }
+        $photo = self::photo($x[self::IMAGE]['v'] ?? 0);
+        $shown = 0;
         $titles = 0;
         $descs  = 0;
         $head   = preg_replace_callback('~(<title\b[^>]*>)(.*?)</title>~is', static function (array $m) use (&$was, &$titles, $new): string {
@@ -46,9 +50,19 @@ final class Beaver_Pages_Head
             $was[self::TITLE] = self::clean($m[2]);
             return $new[self::TITLE] === '' ? $m[0] : $m[1] . esc_html($new[self::TITLE]) . '</title>';
         }, substr($html, 0, $end));
-        $head = preg_replace_callback('~<meta\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>~i', static function (array $m) use (&$was, &$descs, $new): string {
+        $head = preg_replace_callback('~<meta\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>~i', static function (array $m) use (&$was, &$descs, &$shown, $new, $photo): string {
             $a    = wp_kses_hair(rtrim(substr($m[0], 5, -1), '/ '), ['http', 'https']);
             $name = strtolower((string) ($a['name']['value'] ?? $a['property']['value'] ?? ''));
+            if (preg_match('/^(og|twitter):image\b/', $name)) {
+                if ($name === 'og:image' && $was[self::IMAGE] === '') {
+                    $was[self::IMAGE] = html_entity_decode((string) ($a['content']['value'] ?? ''), ENT_QUOTES, 'UTF-8');
+                }
+                if (! $photo) {
+                    return $m[0];
+                }
+                // One photo, with its own size: what described the old one goes.
+                return ($name === 'og:image' && ! $shown++) ? self::tags($photo) : ($name === 'twitter:image' ? '<meta name="twitter:image" content="' . esc_url($photo[0]) . '" />' : '');
+            }
             $k    = ['description' => self::DESC, 'og:description' => self::DESC, 'twitter:description' => self::DESC, 'og:title' => self::TITLE, 'twitter:title' => self::TITLE][$name] ?? '';
             if ($k === '') {
                 return $m[0];
@@ -62,8 +76,25 @@ final class Beaver_Pages_Head
             return [$html, $was];
         }
         $head .= (! $titles && $new[self::TITLE] !== '' ? '<title>' . esc_html($new[self::TITLE]) . "</title>\n" : '')
-            . (! $descs && $new[self::DESC] !== '' ? '<meta name="description" content="' . esc_attr($new[self::DESC]) . "\" />\n" : '');
+            . (! $descs && $new[self::DESC] !== '' ? '<meta name="description" content="' . esc_attr($new[self::DESC]) . "\" />\n" : '')
+            . ($photo && ! $shown ? self::tags($photo) . "\n" : '');
         return [$head . substr($html, $end), $was];
+    }
+
+    /** [address, width, height, description] of the chosen photo. About 1000 pixels wide: WhatsApp leaves out heavy ones. */
+    private static function photo($id): ?array
+    {
+        $img = is_numeric($id) && (int) $id > 0 ? wp_get_attachment_image_src((int) $id, 'large') : false;
+        return $img ? [(string) $img[0], (int) $img[1], (int) $img[2], trim((string) get_post_meta((int) $id, '_wp_attachment_image_alt', true))] : null;
+    }
+
+    private static function tags(array $photo): string
+    {
+        $out = '<meta property="og:image" content="' . esc_url($photo[0]) . '" />';
+        foreach (['width' => $photo[1], 'height' => $photo[2], 'alt' => $photo[3]] as $k => $v) {
+            $out .= $v ? '<meta property="og:image:' . $k . '" content="' . esc_attr((string) $v) . '" />' : '';
+        }
+        return $out;
     }
 
     /**

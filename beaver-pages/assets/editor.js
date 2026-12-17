@@ -2,7 +2,8 @@
 (function () {
   'use strict';
   const M = window.BP;
-  const { h, icon, ib, bt, call, dialog, confirmBox, ask, toast, thumb, rail } = window.BPUI;
+  const { h, icon, ib, bt, call, dialog, confirmBox, ask, toast, thumb, mark, rail } = window.BPUI;
+  const SHARE = 'x:head~image'; // the photo of a shared link, class-head.php
   const obj = (o) => (Array.isArray(o) || !o ? {} : o); // PHP sends an empty list for an empty object
   const copy = (v) => JSON.parse(JSON.stringify(v));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -17,6 +18,8 @@
   const posts = Object.assign({}, obj(M.posts), obj(C.posts));
   const engine = obj(M.engine), types = {}, owner = {};
   M.types.forEach((t) => { types[t.name] = t; t.start = obj(t.start); });
+  const OFF = { label: 'Section that is switched off', fields: [], start: {} }; // its plugin or theme is not active now: kept as it is
+  const typeOf = (b) => types[b.type] || OFF;
   Object.entries(engine).forEach(([k, s]) => s.fields.forEach((f) => { owner[f.name] = k; }));
 
   /* ---------------------------------------------------------------- *
@@ -62,7 +65,7 @@
     const p = split(path);
     if (p.scope === 'x') return ((sec(sectionOf(path)) || { fields: [] }).fields.find((f) => f.name === p.head)) || {};
     const b = p.scope === 'b' ? block('add:' + p.head) : null;
-    let list = b ? types[b.type].fields : (engine[owner[p.head]] || { fields: [] }).fields, def = null;
+    let list = b ? typeOf(b).fields : (engine[owner[p.head]] || { fields: [] }).fields, def = null;
     (b ? p.rest : [p.head].concat(p.rest)).forEach((k) => {
       if (/^\d+$/.test(k)) return;
       const d = (list || []).find((x) => x.name === k);
@@ -126,6 +129,17 @@
   let saved = JSON.stringify(S), busy = null, timer = 0, failed = '';
   /** What is sent: the changes, and what is in each section now (class-page.php, rekey). */
   const pack = () => Object.assign({}, S, { secs: P ? obj(P.secs) : obj(M.draft && M.draft.state.secs) });
+  /* A copy on this computer of what is not saved yet: the power or the connection can go away. Offered again in ready(). */
+  const RESCUE = 'bp-rescue:' + M.rest + M.me + ':' + M.id;
+  let kept = null, waitKeep = 0;
+  try { kept = JSON.parse(window.localStorage.getItem(RESCUE)); } catch (e) { /* none */ }
+  const rescue = () => {
+    clearTimeout(waitKeep); waitKeep = 0;
+    try {
+      if (JSON.stringify(S) === saved) window.localStorage.removeItem(RESCUE);
+      else window.localStorage.setItem(RESCUE, JSON.stringify({ at: Date.now(), rev, s: S }));
+    } catch (e) { /* no room or not allowed: then only the draft on the site */ }
+  };
   const flush = async () => {
     clearTimeout(timer);
     while (JSON.stringify(S) !== saved || busy) {
@@ -135,7 +149,7 @@
         failed = e.message;
         if (e.code === 'newer') clash(e.message, () => { over = true; later(); });
         else if (!e.status || e.status === 503) { clearTimeout(timer); timer = setTimeout(() => flush().catch(() => {}), 10000); } // no connection: tried again by itself
-      }).finally(() => { busy = null; bar(); });
+      }).finally(() => { busy = null; rescue(); bar(); });
       bar();
       await busy;
       if (failed) throw { message: failed };
@@ -145,10 +159,10 @@
   const clash = (text, mine) => {
     if (document.querySelector('.bp-dlg')) return;
     const close = dialog('There is a newer version', [h('p', {}, text + ' Choose which version to go on with. The other one is removed.'), h('div', { class: 'bp-dlg__f' },
-      bt('Open the newer one', '', () => { saved = JSON.stringify(S); window.location.reload(); }), bt('Keep mine', 'bp-b--red', () => { close(); mine(); }))]);
+      bt('Open the newer one', '', () => { saved = JSON.stringify(S); rescue(); window.location.reload(); }), bt('Keep mine', 'bp-b--red', () => { close(); mine(); }))]);
   };
-  const later = () => { clearTimeout(timer); timer = setTimeout(() => flush().catch((e) => toast(e.message)), 700); };
-  window.addEventListener('beforeunload', (e) => { if (JSON.stringify(S) !== saved) e.preventDefault(); });
+  const later = () => { waitKeep = waitKeep || setTimeout(rescue, 250); clearTimeout(timer); timer = setTimeout(() => flush().catch((e) => toast(e.message)), 700); };
+  window.addEventListener('beforeunload', (e) => { rescue(); if (JSON.stringify(S) !== saved) e.preventDefault(); });
 
   /* ---------------------------------------------------------------- *
    * The page in the middle
@@ -156,13 +170,13 @@
   const stage = h('div', { class: 'bp-stage' });
   const load = h('div', { class: 'bp-load' });
   const canvas = h('div', { class: 'bp-canvas' }, stage);
-  let frame = null, device = 'desktop', loading = 0, waitReload = 0, scale = 1, wantScroll = false;
+  let frame = null, device = window.innerWidth < 600 ? 'phone' : window.innerWidth < 900 ? 'tablet' : 'desktop', loading = 0, waitReload = 0, scale = 1, wantScroll = false;
   const F = () => (frame && frame.contentWindow && frame.contentWindow.BPFrame) || null;
   const fit = () => {
     const W = canvas.clientWidth, H = canvas.clientHeight;
     const want = { desktop: Math.max(1280, W), tablet: 820, phone: 412 }[device];
     const tall = { desktop: Infinity, tablet: 1180, phone: 915 }[device];
-    const edge = device === 'desktop' ? 0 : 10;
+    const edge = device === 'desktop' || window.innerWidth < 900 ? 0 : 20;
     scale = Math.min(1, (W - edge * 2) / want);
     stage.style.cssText = `width:${want}px;height:${Math.min(tall, (H - edge * 2) / scale)}px;transform:scale(${scale});left:${(W - want * scale) / 2}px;top:${edge}px`;
     stage.dataset.device = device;
@@ -175,10 +189,26 @@
     if (P.was) { C.x = obj(P.was.x); C.layout = P.was.layout; }
     if (P.mine && fresh) { S.x = obj(P.mine.x); S.layout = P.mine.layout; undo.length = redo.length = 0; }
     P.sections.forEach((s) => s.fields.forEach((f) => { if (f.type === 'image') media['x:' + f.name] = obj(P.media)[f.name]; }));
+    media[SHARE] = P.share || '';
     if (JSON.stringify([P.sections, P.x]) === was) return;
     settle();
     if (view === 'sections') left();
     if (!right.contains(document.activeElement) || !was) panel();
+  };
+  let newKey = false;
+  /** The theme or a redirect plugin sends visitors of this page to another one: there is nothing to edit here. */
+  const sentOn = (win) => {
+    let to = '', id = 0;
+    try {
+      if (/[?&]beaver_pages=/.test(win.location.search)) return false;
+      to = win.location.href;
+      id = +((win.document.body.className.match(/\bpage-id-(\d+)/) || win.document.body.className.match(/\bpostid-(\d+)/) || [])[1] || 0);
+    } catch (e) { to = ''; } // a page of another site: the browser does not tell which one
+    const close = dialog('Visitors do not see this page', [
+      h('p', {}, to ? 'This site sends everybody who opens it to another page:' : 'This site sends everybody who opens it to another website.'), to ? h('p', {}, h('b', {}, to)) : null,
+      h('p', {}, 'Changes here would never be seen. The theme or a redirect plugin does this.'),
+      h('div', { class: 'bp-dlg__f' }, bt('All pages', id && id !== M.id ? '' : 'bp-b--main', () => { location.href = M.pages; }), id && id !== M.id ? bt('Edit that page', 'bp-b--main', () => { location.href = M.pages + '&edit=' + id; }) : bt('Close', '', () => close()))]);
+    return true;
   };
   const reload = async () => {
     const me = ++loading;
@@ -190,6 +220,12 @@
       if (me !== loading) return next.remove();
       const old = frame, y = old && old.contentWindow ? old.contentWindow.scrollY : 0, win = next.contentWindow;
       load.hidden = true;
+      if (sentOn(win)) return next.remove();
+      if ((!win.BPFrame || !win.BP_PAGE) && !newKey) { // the key in the address is a day old (a computer that slept): saving brings a new one
+        newKey = true; saved = ''; next.remove();
+        return reload();
+      }
+      newKey = false;
       if (!win.BPFrame || !win.BP_PAGE) { next.remove(); return toast('The page did not load in the editor. Try again, or open the page to see what is wrong.', ['Open the page', () => go(C.live)]); }
       win.scrollTo({ top: y, behavior: 'instant' });
       frame = next;
@@ -210,13 +246,13 @@
    * Sections: order, hide, copy, delete, add
    * ---------------------------------------------------------------- */
   let current = '';
-  const typeName = (b) => (types[b.type] || {}).label || b.type;
+  const typeName = (b) => typeOf(b).label;
   const labelOf = (key) => { const b = block(key); if (!b) return (sec(key) || { label: key }).label; return String(b.data.title || '').trim() || typeName(b); };
   const fixed = (key) => !!(sec(key) || {}).fixed;
   const shown = () => layout().filter((r) => r[1]).map((r) => r[0]);
   const info = (key) => {
     const v = shown(), i = v.indexOf(key), top = v.length && fixed(v[0]) ? 1 : 0;
-    return { label: labelOf(key), move: i >= top, added: key.startsWith('add:'), first: i === top, last: i === v.length - 1 };
+    return { label: labelOf(key), move: i >= top, added: key.startsWith('add:'), first: i === top, last: i === v.length - 1, shut: !narrow() && document.body.dataset.side === 'off', pen: !!AI };
   };
   const arrange = (rows, bl) => {
     before();
@@ -234,6 +270,11 @@
   const act = (what, key) => {
     const rows = copy(layout()), i = rows.findIndex((r) => r[0] === key), v = shown(), at = v.indexOf(key);
     const back = ['Undo', () => step(undo, redo)];
+    if (what === 'set') return aside(true);
+    if (what === 'pen') { // the text that was clicked last, else the whole section
+      const f = lastText && sectionOf(lastText) === key ? defOf(lastText) : null;
+      return f && writable(f, lastText) ? rewrite(f, lastText) : rewriteAll(key);
+    }
     if (what === 'up' || what === 'down') {
       const other = v[at + (what === 'up' ? -1 : 1)];
       if (!other || fixed(other)) return;
@@ -262,7 +303,7 @@
       arrange(rows, bl);
     }
   };
-  let count = 0;
+  let lastText = '', count = 0;
   const newId = () => 'p' + Date.now().toString(36) + (count++).toString(36) + Math.random().toString(36).slice(2, 5);
 
   /* A new section shows at once what it looks like: start words, and photos of this site, a different one each time. */
@@ -287,6 +328,7 @@
     rows.splice(i, 0, ['add:' + b.uid, true]);
     current = 'add:' + b.uid; wantScroll = true; place = null;
     arrange(rows, copy(blocks()).concat(b));
+    fold_away();
   };
   const startWith = (id) => {
     const s = M.starters.find((x) => x.id === id);
@@ -311,14 +353,17 @@
     leftBox.scrollTop = y;
     Object.entries(tabs).forEach(([k, b]) => b.setAttribute('aria-pressed', String(k === view && document.body.dataset.left !== 'off')));
   };
-  const show = (v) => { // the same button again folds the panel away, for more room
+  /* The panel lies over the page, so the page keeps its size; it goes away when the work goes on in the page. On a very wide screen it stands beside it. */
+  const fold_away = () => { if (window.innerWidth >= 900 && window.innerWidth < 1800 && document.body.dataset.left !== 'off') { document.body.dataset.left = 'off'; left(); } };
+  const shut = () => { place = null; document.body.dataset.left = 'off'; document.body.dataset.sheet = ''; left(); };
+  const headed = (t) => h('div', { class: 'bp-top' }, h('h2', { class: 'bp-h' }, t), ib('close', 'Close this panel', shut));
+  const show = (v) => { // the same button again closes the panel
     const off = v === view && document.body.dataset.left !== 'off' && !narrow();
     view = v;
     document.body.dataset.left = off ? 'off' : 'on';
     document.body.dataset.sheet = narrow() && document.body.dataset.sheet === 'left' && v === leftBox.dataset.view ? '' : 'left';
     left();
   };
-  const narrow = () => window.innerWidth < 900;
   const tabs = {
     add: h('button', { type: 'button', onclick: () => { place = null; show('add'); } }, icon('add'), h('span', {}, 'Add')),
     sections: h('button', { type: 'button', onclick: () => show('sections') }, icon('layers'), h('span', {}, 'Sections')),
@@ -330,14 +375,14 @@
     return d;
   };
   const tiles = () => {
-    const names = [...new Set(M.types.map((t) => t.group))], hidden = layout().filter((r) => !r[1]).map((r) => r[0]);
+    const names = [...new Set(M.types.filter((t) => !t.few).map((t) => t.group))], hidden = layout().filter((r) => !r[1]).map((r) => r[0]);
     return [
-      h('h2', { class: 'bp-h' }, 'Add a section'),
+      headed('Add a section'),
       place ? h('p', { class: 'bp-place' }, h('span', {}, 'It goes ' + (place[1] ? 'below ' : 'above ') + (place[0] ? labelOf(place[0]) : 'the page') + '.'), ib('close', 'Choose another place', () => { place = null; left(); }))
         : h('p', { class: 'bp-note' }, 'Drag one onto the page, or click it' + (current ? ' to add it below the selected section.' : ' to add it at the end.')),
       M.saved.length ? group('Saved sections', h('div', { class: 'bp-tiles' }, M.saved.map((s) => h('div', { class: 'bp-kept' }, tile({ name: s.type, label: s.name, data: s.data }),
         M.canSave ? ib('close', 'Remove ' + s.name + ' from the saved sections', () => confirmBox('Remove this saved section?', '"' + s.name + '" goes from this list. Pages that use it keep it.', 'Remove', async () => { try { M.saved = (await call('saved', { remove: s.id })).saved; left(); } catch (e) { toast(e.message); } }, true)) : null)))) : null,
-      ...names.map((g) => group(g, h('div', { class: 'bp-tiles' }, M.types.filter((t) => t.group === g).map(tile)))),
+      ...names.map((g) => group(g, h('div', { class: 'bp-tiles' }, M.types.filter((t) => t.group === g && !t.few).map(tile)))),
       h('button', { type: 'button', class: 'bp-b bp-b--wide bp-paste', onclick: pasteBox }, icon('paste'), 'Paste from another site'),
       hidden.length ? group('Hidden on this page', h('ul', { class: 'bp-list' }, hidden.map((k) => row(k, false)))) : null,
     ];
@@ -386,7 +431,7 @@
     const x0 = e.clientX, y0 = e.clientY;
     let ghost = null, at = null, pos = null, tick = 0;
     const look = () => {
-      const r = stage.getBoundingClientRect(), on = pos[0] > r.left && pos[0] < r.right && pos[1] > r.top && pos[1] < r.bottom;
+      const r = stage.getBoundingClientRect(), on = pos[0] > Math.max(r.left, leftBox.getBoundingClientRect().right) && pos[0] < r.right && pos[1] > r.top && pos[1] < r.bottom;
       at = F() ? F().drop(on ? (pos[1] - r.top) / scale : null) : null;
     };
     const mv = (m) => {
@@ -428,7 +473,7 @@
     return el;
   };
   const list = () => [
-    h('h2', { class: 'bp-h' }, 'Sections on this page'),
+    headed('Sections on this page'),
     h('p', { class: 'bp-note' }, 'Drag a section to move it. The eye hides it.'),
     h('ul', { class: 'bp-list' }, layout().map((r) => row(r[0], r[1]))),
     P && !layout().length ? h('p', { class: 'bp-note' }, 'No sections yet.') : null,
@@ -468,6 +513,19 @@
    * ---------------------------------------------------------------- */
   const right = h('aside', { class: 'bp-side', 'aria-label': 'Settings' });
   let tab = 'content';
+  /* The settings beside the page can be closed, for the page in full width. The choice is kept on this computer. */
+  const narrow = () => window.innerWidth < 900;
+  const aside = (on) => {
+    const was = document.body.dataset.side;
+    document.body.dataset.side = on ? 'on' : 'off';
+    if (on && was === 'off') panel(); // boxes measure their height when they are seen
+    bSide.setAttribute('aria-pressed', String(on));
+    bSide.title = on ? 'Close the settings, for a wider page' : 'Open the settings';
+    bSide.setAttribute('aria-label', bSide.title);
+    try { window.localStorage.setItem('bp-side', on ? 'on' : 'off'); } catch (e) { /* only a habit */ }
+    if (F()) F().tools();
+  };
+  const bSide = ib('side', '', () => aside(document.body.dataset.side === 'off'));
   const panel = (path) => {
     if (current && P && !sec(current) && !block(current)) current = '';
     const y = right.dataset.key === current ? right.scrollTop : 0;
@@ -493,6 +551,7 @@
     current = key;
     if (F()) F().select(key, scroll);
     if (other) { panel(); if (!place) left(); if (!narrow()) document.body.dataset.sheet = ''; }
+    if (path && focus && !narrow() && document.body.dataset.side === 'off') aside(true);
     if (path) point(path, focus);
   };
   const unpick = () => { current = ''; if (F()) F().select(''); panel(); left(); };
@@ -512,33 +571,48 @@
     draw();
     const box = h('details', { class: 'bp-item bp-fold bp-google' }, h('summary', {}, icon('search'), h('span', {}, 'How it looks in Google')),
       h('div', { class: 'bp-gcard', 'aria-hidden': 'true' }, h('small', {}, path.join(' \u203a ')), st, sd),
-      h('div', { class: 'bp-f' }, h('label', { for: 'bp-gt' }, 'Title'), t, h('p', { class: 'bp-note' }, tn)),
-      h('div', { class: 'bp-f' }, h('label', { for: 'bp-gd' }, 'Description'), d, h('p', { class: 'bp-note' }, dn)),
+      h('div', { class: 'bp-f' }, named(h('label', { for: 'bp-gt' }, 'Title'), { type: 'text', name: 'title', label: 'Title for Google', max: 60 }, T), t, h('p', { class: 'bp-note' }, tn)),
+      h('div', { class: 'bp-f' }, named(h('label', { for: 'bp-gd' }, 'Description'), { type: 'textarea', name: 'desc', label: 'Description for Google', max: 155 }, D), d, h('p', { class: 'bp-note' }, dn)),
       h('p', { class: 'bp-note' }, 'Say what the page is about, with the words people search for. Give every page its own title. Google decides in the end what it shows.'));
     box.open = googleOpen;
     box.addEventListener('toggle', () => { googleOpen = box.open; if (box.open) grow(d); });
     return box;
   };
   let googleOpen = false;
+  /* The photo that WhatsApp, Facebook and others show with a link to this page. */
+  const shared = () => {
+    if (!P) return null;
+    const v = Number(get(SHARE)) || 0, mine = 'head~image' in S.x || 'head~image' in obj(C.x), url = (media[v] || {}).url || media[SHARE];
+    const box = h('details', { class: 'bp-item bp-fold bp-share' }, h('summary', {}, icon('external'), h('span', {}, 'When somebody shares the link')),
+      h('button', { type: 'button', class: 'bp-ph', 'data-path': SHARE, 'aria-label': 'Choose the photo of a shared link', onclick: () => choosePhoto(SHARE) }, url ? h('img', { src: url, alt: '', loading: 'lazy' }) : h('span', {}, 'Choose a photo')),
+      mine && v ? bt("Use the site's own photo", 'bp-b--small', () => { if (set(SHARE, 'head~image' in obj(C.x) ? 0 : Number(obj(P.x)['head~image']) || 0)) { reload(); panel(); } }) : null,
+      h('p', { class: 'bp-note' }, 'WhatsApp, Facebook and others show this photo with the title and description above. A wide photo without words on it works best.'));
+    box.open = sharedOpen;
+    box.addEventListener('toggle', () => { sharedOpen = box.open; });
+    return box;
+  };
+  let sharedOpen = false;
 
   const settings = (key) => {
     const i = info(key), b = block(key), s = sec(key);
     const top = h('div', { class: 'bp-top' }, h('h2', { class: 'bp-h' }, b ? typeName(b) : s ? s.label : ''), ib('close', 'Close section settings', unpick));
     const acts = i.move ? h('div', { class: 'bp-acts' }, ib('up', 'Move up', () => act('up', key), { disabled: i.first }), ib('down', 'Move down', () => act('down', key), { disabled: i.last }),
       i.added ? [ib('dup', 'Copy section', () => act('dup', key)), ib('del', 'Delete section', () => act('del', key))] : ib('off', 'Hide section', () => act('hide', key))) : null;
+    const pen = AI && textsIn(key).length > 1 ? h('button', { type: 'button', class: 'bp-b bp-b--wide bp-b--pen', onclick: () => rewriteAll(key) }, icon('pen'), 'Rewrite this section') : null;
+    if (b && !types[b.type]) return [top, acts, h('p', { class: 'bp-note' }, 'The plugin or theme that shows this section is switched off, so visitors do not see it. What is in it is kept. It comes back when that plugin is switched on again.')];
     if (b) {
       const all = types[b.type].fields, style = all.filter((f) => f.style), rest = all.filter((f) => !f.style), p = 'b:' + b.uid + '.';
       const foot = h('div', { class: 'bp-menu' }, M.canSave ? line('keep', 'Save to use again', () => keepBox(block(key))) : null, line('dup', 'Copy to another site', () => carryOff(block(key))));
-      if (!style.length) return [top, acts, ...rest.map((f) => field(f, p + f.name)), foot];
+      if (!style.length) return [top, acts, pen, ...rest.map((f) => field(f, p + f.name)), foot];
       const seg = h('div', { class: 'bp-seg', role: 'group', 'aria-label': 'Settings' }, [['content', 'Content'], ['style', 'Style']].map(([t, l]) => h('button', { type: 'button', 'aria-pressed': String(tab === t), onclick: () => { tab = t; panel(); } }, l)));
-      return [top, acts, seg, ...(tab === 'style' ? style : rest).map((f) => field(f, p + f.name)),
+      return [top, acts, seg, tab === 'style' ? null : pen, ...(tab === 'style' ? style : rest).map((f) => field(f, p + f.name)),
         tab === 'style' ? h('p', { class: 'bp-note bp-sep' }, 'Letters, sizes, colours and buttons follow this site\'s own design, so every section matches.') : foot];
     }
     if (!s) return [top];
     const own = s.engine.filter((k) => engine[k]), xs = s.fields.map((f) => field(f, 'x:' + f.name));
     const note = own.map((k) => engine[k].note).find(Boolean);
     const main = own.length === 1 ? engine[own[0]].fields.map((f) => field(f, 'f:' + f.name)) : own.map((k) => fold(engine[k].label, engine[k].fields.map((f) => field(f, 'f:' + f.name))));
-    return [top, acts, note ? h('p', { class: 'bp-note' }, note) : null, ...main,
+    return [top, acts, note ? h('p', { class: 'bp-note' }, note) : null, pen, ...main,
       ...(own.length && xs.length ? [fold('Other words and photos here (' + xs.length + ')', xs)] : xs),
       !own.length && !xs.length ? h('p', { class: 'bp-note' }, 'This section shows other pages of the site. Change its words on those pages: click a card to open the page it comes from.') : null];
   };
@@ -560,24 +634,43 @@
       M.canPublish && !live ? h('div', { class: 'bp-f' }, h('label', { for: 'bp-pu' }, 'Address'), u, h('p', { class: 'bp-note' }, 'The last part of the link. It cannot be changed here once the page is on the site.')) : null,
       h('div', { class: 'bp-f' }, ok),
       google(),
+      shared(),
       h('div', { class: 'bp-menu' },
         live ? line('external', 'See it on the site', null, { href: C.live, target: '_blank' }) : null,
         line('undo', 'Throw away my changes', () => confirmBox('Throw away your changes?', 'Everything since the last publish is removed.' + (live ? ' The page on the site stays as it is.' : ''), 'Throw away', () => { before(); S = tidy(null); settle(); left(); panel(); reload(); toast('Your changes were removed.', ['Undo', () => step(undo, redo)]); }, true), { disabled: !changed() }),
-        C.restore && M.canPublish ? line('back', 'Undo the publish of ' + C.restore, () => confirmBox('Bring back the earlier version?', 'The page goes back to how it was before the publish of ' + C.restore + '. Changes you have not published are removed.', 'Bring it back', () => restore(), true)) : null,
-        C.status === 'publish' && M.canPublish && !M.front ? line('off', 'Take off the site', () => confirmBox('Take this ' + M.kind + ' off the site?', 'Visitors can no longer open it. It stays here as a draft, and Publish puts it back.', 'Take off', async () => { try { await flush(); const r = await call(M.id + '/hide', {}); C = r.content; base = C.modified; panel(); bar(); toast('It is off the site.'); } catch (e) { toast(e.message); } }, true)) : null,
+        (C.versions || []).length ? line('back', 'Earlier versions (' + C.versions.length + ')', versions) : null,
+        C.status === 'publish' && M.canPublish && !M.front ? line('off', 'Take off the site', () => confirmBox('Take this ' + M.kind + ' off the site?', 'Visitors can no longer open it. It stays here as a draft, and Publish puts it back.', 'Take off', () => takeOff(false), true)) : null,
         line('page', 'Match the site\'s look again', () => measure(true)),
         line('wp', 'Open the WordPress Edit screen', null, { href: M.back })),
       free.length ? h('div', { class: 'bp-more' }, h('h3', {}, 'More settings of this ' + M.kind), free.map((k) => fold(engine[k].label, [engine[k].note ? h('p', { class: 'bp-note' }, engine[k].note) : null].concat(engine[k].fields.map((f) => field(f, 'f:' + f.name))).filter(Boolean)))) : null,
     ];
   };
-  const restore = async (force) => {
+  const takeOff = async (force) => {
     try {
       await flush();
-      const r = await call(M.id + '/restore', { force: !!force });
+      const r = await call(M.id + '/hide', { force });
+      C = r.content; base = C.modified; panel(); bar();
+      toast('It is off the site.');
+    } catch (e) {
+      if (e.code === 'needed') confirmBox('This page is still needed', e.message, 'Take off anyway', () => takeOff(true), true);
+      else toast(e.message);
+    }
+  };
+  /** The page as it was before each of the last publishes: look at it, or put it back. */
+  const versions = () => {
+    const close = dialog('Earlier versions', [h('p', { class: 'bp-note' }, 'The page as it was before each of the last changes on the site, the newest first.'),
+      h('div', { class: 'bp-vers' }, C.versions.map((v) => h('div', {}, h('span', {}, h('b', {}, 'Before ' + v.when), h('small', {}, (v.back ? 'Then an earlier version was brought back' : 'Then it was published') + (v.who ? ' by ' + v.who : ''))),
+        h('a', { class: 'bp-b bp-b--small', href: M.view + '&bpv=' + v.id, target: '_blank', rel: 'noopener', 'aria-label': 'Look at the version before ' + v.when }, 'Look'),
+        M.canPublish ? bt('Bring back', 'bp-b--small', () => { close(); confirmBox('Bring back this version?', 'The page goes back to how it was before ' + v.when + '.' + (changed() ? ' Changes you have not published are removed.' : '') + ' What is on the site now is kept in this list.', 'Bring it back', () => restore(false, v.id), true); }, { 'aria-label': 'Bring back the version before ' + v.when }) : null)))]);
+  };
+  const restore = async (force, version) => {
+    try {
+      await flush();
+      const r = await call(M.id + '/restore', { force: !!force, version });
       takeContent(r.content); current = ''; left(); panel(); reload(); bar();
       toast('The earlier version is back on the site.', ['View page', () => go(C.live)]);
     } catch (e) {
-      if (e.code === 'later') confirmBox('Newer changes would be lost', e.message + ' Going back also removes those changes.', 'Go back anyway', () => restore(true), true);
+      if (e.code === 'later') confirmBox('Newer changes would be lost', e.message + ' Going back also removes those changes.', 'Go back anyway', () => restore(true, version), true);
       else toast(e.message);
     }
   };
@@ -595,11 +688,52 @@
    * ---------------------------------------------------------------- */
   let ids = 0;
   const typed = (path, v) => { if (set(path, v) && (!v || !F() || !F().text(path, strip(v)))) reloadSoon(); };
+  /* "Rewrite" (rewrite.js): on every text box, on the whole section, and on the page itself. */
+  const AI = M.ai && (M.ai.on || M.ai.settings);
+  const writable = (f, path) => {
+    const v = get(path), k = /(^|_)(url|link|email|phone|tel|map|video|code|date|price|icon|id|slug|shortcode)$|^to$/i;
+    return !!AI && !f.style && ['text', 'textarea', 'wysiwyg'].includes(f.type) && !k.test(f.name || '') && (v === undefined || v === null || typeof v === 'string') && !/^\s*(https?:\/\/\S+|[^\s@]+@[^\s@]+|[\d\s.,:+$\u20ac%\/-]+|\[[^\]]+\])\s*$/.test(v || '');
+  };
+  const item = (f, path) => {
+    const v = strip(String(get(path) || ''));
+    return { path, text: v, label: f.label || 'Text', kind: f.type === 'wysiwyg' || /<(p|a|strong|em|br|ul|li|span|b|i)\b/i.test(v) ? 'html' : f.type === 'text' ? 'line' : 'text', max: f.max || 0 };
+  };
+  /** The chosen versions go into the draft: one step back with Undo, however many texts there are. */
+  const write = (list) => {
+    const n = undo.length;
+    lastPath = '';
+    list.forEach(([path, v]) => typed(path, /^\*\*[^*]*\*\*$/.test(String(get(path) || '')) ? '**' + v + '**' : v));
+    undo.splice(n + 1);
+    panel(list.length === 1 ? list[0][0] : undefined);
+    toast(list.length === 1 ? 'The new text is on the page.' : list.length + ' new texts are on the page.', ['Undo', () => step(undo, redo)]);
+  };
+  const nameOf = (path) => { const k = sectionOf(path); return k && (sec(k) || block(k)) ? labelOf(k) : ''; };
+  const rewrite = (f, path) => window.BPWrite([item(f, path)], nameOf(path), write);
+  const penOf = (f, path) => (writable(f, path) ? h('button', { type: 'button', class: 'bp-pen', title: 'Other versions of this text', 'aria-label': 'Rewrite: ' + f.label, onclick: () => rewrite(f, path) }, icon('pen'), 'Rewrite') : null);
+  /** Every text of a section, also those in lists. */
+  const textsIn = (key) => {
+    const out = [], walk = (fields, base) => fields.forEach((f) => {
+      const path = base + f.name;
+      if (f.type === 'repeater') (get(path) || []).forEach((r, i) => walk((f.sub || []).map((s) => Object.assign({}, s, { label: (f.label ? f.label + ' ' + (i + 1) + ', ' : '') + s.label })), path + '.' + i + '.'));
+      else if (writable(f, path) && String(get(path) || '').trim()) out.push(item(f, path));
+    });
+    const b = block(key), s = sec(key);
+    if (b) walk(typeOf(b).fields, 'b:' + b.uid + '.');
+    else if (s) { s.engine.filter((k) => engine[k]).forEach((k) => walk(engine[k].fields, 'f:')); walk(s.fields, 'x:'); }
+    return out;
+  };
+  const rewriteAll = (key) => {
+    const l = textsIn(key);
+    if (!l.length) return toast('This section has no texts of its own.');
+    if (l.length > 40) toast('This section is long: the first 40 texts are rewritten.');
+    window.BPWrite(l.slice(0, 40), labelOf(key), write);
+  };
   const strip = (v) => (/^\*\*[^*]*\*\*$/.test(v) ? v.slice(2, -2) : v); // the themes' mark for a highlighted word
+  const named = (label, f, path) => { const pen = penOf(f, path); return pen ? h('div', { class: 'bp-lab' }, label, pen) : label; };
   const wrap = (f, path, ...kids) => {
     kids[0].id = kids[0].id || 'bpf' + ++ids;
     const more = path[0] === 'x' && P && P.shared.includes(split(path).head);
-    return h('div', { class: 'bp-f bp-f--' + f.type + (f.half ? ' bp-f--half' : '') + (f.style ? ' bp-f--row' : '') }, h('label', { for: kids[0].id }, f.label), ...kids, f.help ? h('p', { class: 'bp-note' }, f.help) : null,
+    return h('div', { class: 'bp-f bp-f--' + f.type + (f.half ? ' bp-f--half' : '') + (f.style ? ' bp-f--row' : '') }, named(h('label', { for: kids[0].id }, f.label), f, path), ...kids, f.help ? h('p', { class: 'bp-note' }, f.help) : null,
       more ? h('p', { class: 'bp-note' }, 'These words come from the site\'s settings. Here you change them for this page only.') : null);
   };
   const needed = (path, el) => { // an emptied text the design needs comes back
@@ -627,6 +761,13 @@
     }
     if (!window.wp || !window.wp.media) throw new Error('The photo library did not load. Try again.');
   })().catch((e) => { lib = null; throw e instanceof TypeError ? new Error('No connection. Try again when you are online.') : e; }));
+  /* The description of a photo is kept in the photo library. It is asked for once, when a photo has none. */
+  const hasAlt = (path) => path !== SHARE && defOf(path).label !== 'Photo behind';
+  const describe = (id, path) => ask('What is on this photo?', { hint: 'For example: elephants at a river in Tarangire', yes: 'Save', no: 'Skip', note: 'One short sentence. Google reads it, and so do people who cannot see the photo. It is kept with the photo, for every page that shows it.' }, async (v) => {
+    if (!v) throw { message: 'Write what is on the photo, or press Skip.' };
+    media[id].alt = (await call('alt', { id, alt: v })).alt;
+    panel(path);
+  });
   const choosePhoto = async (path) => {
     if (!window.wp || !window.wp.media) {
       if (lib) return; // a second click while it loads
@@ -638,8 +779,9 @@
     fr.on('open', () => { fr.content.mode('browse'); if (now) { const a = window.wp.media.attachment(now); a.fetch(); fr.state().get('selection').reset([a]); } });
     fr.on('select', () => {
       const a = fr.state().get('selection').first().toJSON(), z = a.sizes || {};
-      media[a.id] = { thumb: (z.medium || z.full || a).url, url: (z.large || z.full || a).url };
+      media[a.id] = { thumb: (z.medium || z.full || a).url, url: (z.large || z.full || a).url, alt: String(a.alt || '').trim() };
       if (set(path, a.id)) { reload(); panel(path); }
+      if (!media[a.id].alt && hasAlt(path)) describe(a.id, path);
     });
     fr.open();
   };
@@ -672,6 +814,7 @@
         const url = (media[v] || {}).thumb || (path[0] === 'x' ? media[path] : '');
         return h('div', { class: 'bp-f' }, h('span', { class: 'bp-l' }, f.label),
           h('button', { type: 'button', class: 'bp-ph', 'data-path': path, 'aria-label': 'Choose a photo: ' + f.label, onclick: () => choosePhoto(path) }, url ? h('img', { src: url, alt: '', loading: 'lazy' }) : h('span', {}, 'Choose a photo')),
+          v && media[v] && hasAlt(path) ? (media[v].alt ? h('p', { class: 'bp-note' }, 'Description: ' + media[v].alt) : media[v].alt === '' ? bt('Describe this photo', 'bp-b--small', () => describe(v, path)) : null) : null,
           v && path[0] === 'b' ? bt('Remove photo', 'bp-b--small', () => { if (set(path, 0)) { reload(); panel(path); } }) : null,
           f.help ? h('p', { class: 'bp-note' }, f.help) : null);
       }
@@ -738,7 +881,7 @@
     el.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
     const cmd = (c, a) => { el.focus(); document.execCommand('defaultParagraphSeparator', false, 'p'); document.execCommand(c, false, a); typed(path, el.innerHTML); };
     const keep = { onmousedown: (e) => e.preventDefault() };
-    return h('div', { class: 'bp-f' }, h('span', { class: 'bp-l' }, f.label),
+    return h('div', { class: 'bp-f' }, named(h('span', { class: 'bp-l' }, f.label), f, path),
       h('div', { class: 'bp-tools' },
         h('button', Object.assign({ type: 'button', class: 'bp-ib', title: 'Bold', 'aria-label': 'Bold', onclick: () => cmd('bold') }, keep), h('b', {}, 'B')),
         h('button', Object.assign({ type: 'button', class: 'bp-ib', title: 'Italic', 'aria-label': 'Italic', onclick: () => cmd('italic') }, keep), h('i', {}, 'I')),
@@ -753,7 +896,7 @@
   /* Stored text is shown in this screen too: without anything that could run. */
   const clean = (html) => {
     const d = new DOMParser().parseFromString(html, 'text/html');
-    d.querySelectorAll('script,style,object,embed,form,link,meta,base').forEach((x) => x.remove());
+    d.querySelectorAll('script,style,object,embed,form,link,meta,base,svg,math,template,noscript').forEach((x) => x.remove());
     d.querySelectorAll('*').forEach((x) => [...x.attributes].forEach((a) => { 
       const v = a.value.replace(/[\s\u0000-\u001f]/g, '');
       if (/^(on|srcdoc$)/i.test(a.name) || /^(javascript|vbscript):/i.test(v) || (x.nodeName === 'IFRAME' && a.name === 'src' && !/^(https?:)?\/\//i.test(v))) x.removeAttribute(a.name); // a map or video from its own site may stay
@@ -812,7 +955,7 @@
    * Top bar
    * ---------------------------------------------------------------- */
   const state = h('span', { class: 'bp-state', role: 'status' }), name = h('b', {}, C.title);
-  const bUndo = h('button', { type: 'button', class: 'bp-b', title: 'Ctrl+Z', onclick: () => step(undo, redo) }, icon('undo'), h('span', {}, 'Undo')), bRedo = h('button', { type: 'button', class: 'bp-b', title: 'Ctrl+Y', onclick: () => step(redo, undo) }, icon('redo'), h('span', {}, 'Redo'));
+  const bUndo = h('button', { type: 'button', class: 'bp-ib', title: 'Undo (Ctrl+Z)', 'aria-label': 'Undo', onclick: () => step(undo, redo) }, icon('undo')), bRedo = h('button', { type: 'button', class: 'bp-ib', title: 'Redo (Ctrl+Y)', 'aria-label': 'Redo', onclick: () => step(redo, undo) }, icon('redo'));
   const bPub = bt('Publish', 'bp-b--main', () => publish());
   const bar = () => {
     const live = isLive();
@@ -832,15 +975,39 @@
   };
   let working = false;
   const takeContent = (c) => { C = c; Object.assign(media, obj(c.media)); Object.assign(posts, obj(c.posts)); S = tidy(null); saved = JSON.stringify(S); base = C.modified; rev = ''; undo.length = redo.length = 0; failed = ''; };
-  /** said = what the person already answered: {words, mail, name: rename the page too?}. */
+  /* Words of this version that the page on the site does not have: those need a translation on a site in several languages. */
+  const NOTEXT = 'script,style,noscript,template,textarea,svg,iframe,code,[data-no-translation],[translate=no],.notranslate';
+  const textsOf = (html) => {
+    const d = new DOMParser().parseFromString(html, 'text/html'), out = new Set(), add = (t) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); if (/\p{L}/u.test(s)) out.add(s); };
+    const w = d.createTreeWalker(d.querySelector('main') || d.body, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (!w.currentNode.parentElement.closest(NOTEXT)) add(w.currentNode.data);
+    add(d.title);
+    const m = d.querySelector('meta[name=description]');
+    if (m) add(m.content);
+    return out;
+  };
+  const untranslated = async () => {
+    const read = async (url) => { const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' }); if (!r.ok) throw 0; return textsOf(await r.text()); };
+    const now = await read(M.view), was = C.status === 'publish' ? await read(C.live) : new Set();
+    const fresh = [...now].filter((t) => !was.has(t));
+    return fresh.length ? (await call(M.id + '/words', { texts: fresh })).missing : [];
+  };
+  const list2 = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  /** said = what the person already answered: {words, typed, lang, name: rename the page too?}. */
   const publish = async (force, said) => {
     if (F()) F().blur();
     said = said || {};
     const go_on = (more, f) => publish(f === undefined ? force : f, Object.assign({}, said, more));
     const now = shown(), rest = blocks().filter((b) => now.includes('add:' + b.uid) && left_over(b));
     if (rest.length && !said.words) return confirmBox('Example words are still there', 'These sections still hold example words: ' + rest.map((b) => labelOf('add:' + b.uid)).join(', ') + '. Visitors would see them.', 'Publish anyway', () => go_on({ words: true }), true);
-    const old = C.blocks.map((b) => b.uid + '|' + (b.data.to || '')), forms = M.askTo ? blocks().filter((b) => b.type === 'ask' && now.includes('add:' + b.uid) && !old.includes(b.uid + '|' + (b.data.to || '')) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.data.to || '')) : [];
-    if (forms.length && !said.mail) return confirmBox('Where do the messages go?', (forms[0].data.to ? '"' + forms[0].data.to + '" is not an email address, so messages' : 'Messages') + ' from the enquiry form will go to ' + M.askTo + ', the email in WordPress, Settings. For another one, press Cancel, select the form and fill in "Send enquiries to this email".', 'Yes, publish', () => go_on({ mail: true }));
+    const mail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v || ''), forms = M.askTo ? blocks().filter((b) => b.type === 'ask' && now.includes('add:' + b.uid) && !mail(b.data.to)) : [];
+    if (forms.length) return ask('Where do the messages go?', { hint: 'name@yourcompany.com', yes: 'Save and go on', value: forms[0].data.to || '', note: 'Messages from the enquiry form are sent to this email address. They are also kept under Beaver Pages, Enquiries.' }, async (v) => {
+      if (!mail(v)) throw { message: 'Write a full email address, for example info@yourcompany.com.' };
+      forms.forEach((b) => set('b:' + b.uid + '.to', v));
+      panel();
+      setTimeout(() => go_on({}), 0);
+    });
+    if ((C.typed || []).length && !said.typed) return confirmBox('Words typed in WordPress', [h('p', {}, 'Somebody typed these words in the text box of WordPress. Visitors do not see them there, and publishing removes them. To keep them, press Cancel, copy them and put them in a section here.'), h('ul', { class: 'bp-notes bp-words' }, C.typed.map((t) => h('li', {}, t)))], 'Publish without them', () => go_on({ typed: true }), true);
     const main = P && P.name && S.x[P.name], called = main && typeof main.v === 'string' && main.v.trim();
     if (called && called !== C.title && !same(called, (obj(C.x)[P.name] || {}).v) && said.name === undefined) {
       const answer = (v) => { close(); go_on({ name: v }); };
@@ -851,10 +1018,24 @@
     working = true; bar();
     try {
       await flush();
+      if (M.langs && !M.langs.itself && !said.lang) {
+        let miss = null;
+        try { miss = await untranslated(); } catch (e) { /* asked below */ }
+        if (!miss || miss.length) {
+          working = false; bar();
+          const L = M.langs, then = L.whole ? 'visitors in those languages see this whole page in ' + L.own + '.' : 'visitors in those languages see these words in ' + L.own + '.';
+          if (!miss) return confirmBox('Translations not checked', 'This site is also in ' + list2(L.others) + '. It could not be checked whether every new text has a translation. If one is missing, ' + then, 'Publish anyway', () => go_on({ lang: true }));
+          const langs = [...new Set(miss.flatMap((m) => m[1]))], copyAll = bt('Copy the words', '', async () => { try { await navigator.clipboard.writeText(miss.map((m) => m[0]).join('\n')); toast('Copied.'); } catch (e) { toast('Your browser did not allow copying.'); } });
+          const close = dialog(miss.length === 1 ? 'One text has no translation' : miss.length + ' texts have no translation', [h('p', {}, 'Missing in ' + list2(langs) + '. Until they are translated, ' + then),
+            h('ul', { class: 'bp-notes bp-words' }, miss.map((m) => h('li', {}, m[0], m[1].length < langs.length ? h('small', {}, ' (' + m[1].join(', ') + ')') : null))),
+            h('div', { class: 'bp-dlg__f' }, copyAll, bt('Not yet', '', () => close()), bt('Publish anyway', 'bp-b--red', () => { close(); go_on({ lang: true }); }))]);
+          return;
+        }
+      }
       const r = await call(M.id + '/publish', { state: pack(), base, rev, tab: tabId, force: !!force, alive: P ? Object.keys(obj(P.x)) : null, own: P ? P.own : [], name: said.name ? P.name : '' });
       takeContent(r.content);
       reload(); left(); panel();
-      toast(C.status === 'private' ? 'Saved. This page is private: only your team sees it.' : C.status === 'future' ? 'Saved. The page goes on the site on its planned date.' : 'Published. It is live on ' + M.site + '.', ['View page', () => go(C.live)]);
+      toast(C.status === 'private' ? 'Saved. This page is private: only your team sees it.' : C.status === 'future' ? 'Saved. The page goes on the site on its planned date.' : 'Published. It is live on ' + M.site + '.' + (M.langs && M.langs.itself ? ' New words are translated in a few minutes.' : ''), ['View page', () => go(C.live)]);
       if (r.check && r.check.length) dialog('Please check the words', [h('p', {}, 'It is published. The text contains: ' + r.check.join(', ') + '. Keep such words only if they are true and you can show it.')]);
     } catch (e) {
       if (e.code === 'changed') confirmBox('This page was changed somewhere else', 'Somebody saved this page after you started. Publishing keeps your version of the parts you changed and leaves the rest as it is now.', 'Publish mine', () => go_on({}, true));
@@ -872,7 +1053,7 @@
     if (k === 's') { flush().then(() => toast('Draft saved. Press Publish to put it on the site.'), (x) => toast(x.message)); return true; }
     return false;
   };
-  document.addEventListener('keydown', (e) => { if (!e.target.closest('.media-modal,dialog') && key(e)) e.preventDefault(); });
+  document.addEventListener('keydown', (e) => { if (e.target.closest('.media-modal,dialog')) return; if (key(e)) e.preventDefault(); else if (e.key === 'Escape' && document.body.dataset.left !== 'off') shut(); });
 
   /* ---------------------------------------------------------------- *
    * What the page may ask (frame.js)
@@ -880,7 +1061,7 @@
   window.BPHost = {
     info, act, key, mayBeEmpty, photo: choosePhoto,
     add: (k, off) => { place = [k, off]; view = 'add'; document.body.dataset.left = 'on'; document.body.dataset.sheet = 'left'; left(); leftBox.scrollTop = 0; },
-    select: (k, path, focus) => { if (k) { if (place) { place = null; left(); } if (narrow()) document.body.dataset.sheet = 'right'; pick(k, false, path, focus); } },
+    select: (k, path, focus) => { if (k) { if (place) { place = null; left(); } fold_away(); lastText = path || ''; if (narrow()) document.body.dataset.sheet = 'right'; pick(k, false, path, focus); } },
     text: (path, v, el) => {
       const was = String(get(path) || '');
       if (/^\*\*[^*]*\*\*$/.test(was)) v = '**' + v + '**';
@@ -891,6 +1072,7 @@
     },
     outside: () => toast('The menu and the footer are on every page.', ['Open menus', () => go(M.menus)]),
     number: () => toast('This is a setting of the ' + M.kind + '. Cards, lists and search engines use it too.', ['Change it there', () => go(M.back)]),
+    review: () => toast('These are words of guests, from a reviews widget. They are not changed here.'),
     live: async (url) => { try { const r = await call('from?url=' + encodeURIComponent(url)); if (r.edit) toast('This comes from: ' + r.title, ['Edit it there', () => go(r.edit)]); } catch (e) { /* only a hint */ } },
   };
 
@@ -904,19 +1086,45 @@
       addSection('free', '', 1, Object.assign(copy(types.free.start), { title: '', intro: '', text: M.written }));
       toast('The text you wrote in WordPress is now a section here.');
     }
+    const old = kept && kept.s ? tidy(kept.s) : null;
+    kept = null;
+    if (old && !same(old, S)) {
+      const close = dialog('Changes that did not reach the site', [h('p', {}, 'You made changes here that could not be saved before this page was closed. This computer kept them.'),
+        h('div', { class: 'bp-dlg__f' }, bt('Remove them', '', () => close()), bt('Bring them back', 'bp-b--main', () => { close(); before(); S = old; settle(); left(); panel(); reload(); toast('Your changes are back in the draft.', ['Undo', () => step(undo, redo)]); }))]);
+    }
+    if (!layout().length && !narrow()) show('add'); // an empty page starts with its first section
     if (!Object.keys(obj(M.look)).length) measure(false);
   };
 
   ['soft', 'dark'].forEach((k) => { if (obj(M.look)[k]) document.body.style.setProperty('--site-' + k, M.look[k]); });
-  document.body.dataset.left = 'on';
+  document.body.dataset.left = 'off';
   document.body.dataset.sheet = '';
+  let side = '';
+  try { side = window.localStorage.getItem('bp-side'); } catch (e) { /* then it is open */ }
+  aside(side !== 'off');
+  const preview = () => { const w = window.open('', '_blank'); flush().then(() => { w.location = M.view; }, (e) => { w.close(); toast(e.message); }); };
+  const toPage = () => { unpick(); if (narrow()) document.body.dataset.sheet = document.body.dataset.sheet === 'right' ? '' : 'right'; else { fold_away(); aside(true); } };
   document.getElementById('bp').append(
-    rail([tabs.add, tabs.sections, h('button', { type: 'button', onclick: () => { unpick(); document.body.dataset.sheet = narrow() && document.body.dataset.sheet !== 'right' ? 'right' : ''; } }, icon('page'), h('span', {}, 'Page')), h('a', { href: M.pages }, icon('pages'), h('span', {}, 'All pages'))]),
-    h('div', { class: 'bp-main' },
-      h('header', { class: 'bp-bar' }, h('div', { class: 'bp-name' }, name, state),
-        h('div', { class: 'bp-right' }, h('a', { class: 'bp-b', href: M.pages }, 'Exit'), h('button', { type: 'button', class: 'bp-b', onclick: () => { const w = window.open('', '_blank'); flush().then(() => { w.location = M.view; }, (e) => { w.close(); toast(e.message); }); } }, 'Preview'), bPub), load),
-      h('div', { class: 'bp-body' }, leftBox, h('main', { class: 'bp-mid', 'aria-label': 'The page' }, h('div', { class: 'bp-strip' }, devices, h('div', { class: 'bp-right' }, bUndo, bRedo)), canvas), right)),
-    h('datalist', { id: 'bp-links' }, M.links.map((l) => h('option', { value: l[1] }, l[0]))));
+    h('header', { class: 'bp-bar' },
+      h('div', { class: 'bp-lead' }, mark(),
+        rail([h('a', { href: M.pages }, icon('pages'), h('span', {}, 'All pages')), tabs.add, tabs.sections, h('button', { type: 'button', onclick: toPage }, icon('page'), h('span', {}, 'Page'))]),
+        h('div', { class: 'bp-name' }, name, state)),
+      devices,
+      h('div', { class: 'bp-right' }, h('div', { class: 'bp-steps' }, bUndo, bRedo), bSide, h('button', { type: 'button', class: 'bp-b', onclick: preview }, 'Preview'), bPub), load),
+    h('div', { class: 'bp-body' }, leftBox, h('main', { class: 'bp-mid', 'aria-label': 'The page' }, canvas), right),
+    h('datalist', { id: 'bp-links' }, M.links.map((l) => h('option', { value: l[1] }, l[0] + (l[2] ? ' (' + l[2] + ')' : '')))));
+  if (M.more) { // a big site: the list of links holds the newest pages, the rest is looked up while typing
+    let t = 0;
+    document.addEventListener('input', (e) => {
+      if (e.target.getAttribute('list') !== 'bp-links') return;
+      const w = e.target.value.trim();
+      clearTimeout(t);
+      if (w.length > 1 && !/^(https?:|\/|#|mailto:|tel:)/.test(w)) t = setTimeout(() => call('links?q=' + encodeURIComponent(w)).then((r) => {
+        const have = new Set(M.links.map((l) => l[1]));
+        r.links.filter((l) => !have.has(l[1])).forEach((l) => { M.links.push(l); document.getElementById('bp-links').append(h('option', { value: l[1] }, l[0] + (l[2] ? ' (' + l[2] + ')' : ''))); });
+      }, () => {}), 300);
+    });
+  }
   bar(); left(); panel(); fit(); reload();
   if (M.lockedBy) toast(M.lockedBy + ' is working on this page right now. Agree who publishes.');
   else if (M.draft && base !== C.modified) toast('This page was saved somewhere else after this draft was started.');

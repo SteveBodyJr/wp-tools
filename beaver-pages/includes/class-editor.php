@@ -1,7 +1,8 @@
 <?php
 /**
  * The editor screens (menu Beaver Pages), the links that open them, and the real page inside the editor:
- * ?beaver_pages=<page id>&bpn=<nonce>[&view=1] (view=1 = the draft without the editing marks, the Preview button).
+ * ?beaver_pages=<page id>&bpn=<nonce>[&view=1] (view=1 = the draft without the editing marks, the Preview button;
+ * with &bpv=<version> an earlier version instead of the draft).
  */
 
 if (! defined('ABSPATH')) {
@@ -64,7 +65,17 @@ final class Beaver_Pages_Editor
         });
         add_action('edit_form_after_title', static function ($post): void {
             if ($post instanceof WP_Post && $post->post_status !== 'auto-draft' && Beaver_Pages_Store::can($post->ID)) {
-                echo '<p><a class="button button-primary" href="' . esc_url(self::url($post->ID)) . '">' . esc_html(self::label()) . '</a> <span class="description">' . (Beaver_Pages_Store::is_new_kind($post->ID) ? 'The words and photos of this page are in the page editor.' : 'See the page while you change it.') . '</span></p>';
+                echo '<p><a class="button button-primary" href="' . esc_url(self::url($post->ID)) . '">' . esc_html(self::label()) . '</a> <span class="description">' . (Beaver_Pages_Store::is_new_kind($post->ID) ? 'The words and photos of this page are in the page editor, so there is no text box here.' : 'See the page while you change it.') . '</span></p>';
+            }
+        });
+
+        // The text box of WordPress holds only a copy of a page made here: what is typed there would not be on the site.
+        $ours = static fn(int $id): bool => $id > 0 && Beaver_Pages_Store::is_new_kind($id) && (metadata_exists('post', $id, Beaver_Pages_Page::META) || metadata_exists('post', $id, Beaver_Pages_Store::DRAFT));
+        add_filter('use_block_editor_for_post', static fn($use, $post) => $post instanceof WP_Post && $ours($post->ID) ? false : $use, PHP_INT_MAX, 2);
+        add_action('load-post.php', static function () use ($ours): void {
+            $id = (int) ($_GET['post'] ?? 0);
+            if ($ours($id)) {
+                remove_post_type_support((string) get_post_type($id), 'editor');
             }
         });
 
@@ -83,6 +94,10 @@ final class Beaver_Pages_Editor
             add_action('wp_enqueue_scripts', $light, PHP_INT_MAX);
             add_action('wp_footer', $light, 19);
             add_action('wp_loaded', static function () use ($id): void { // after every content type exists: the draft is checked against them
+                if (self::version() !== '') {
+                    self::show($id, Beaver_Pages_Store::version($id, self::version()));
+                    return;
+                }
                 $draft = Beaver_Pages_Store::draft($id);
                 $over  = $draft ? Beaver_Pages_Engine::flatten($id, $draft['state']['f']) : [];
                 if ($over) {
@@ -94,6 +109,40 @@ final class Beaver_Pages_Editor
                     echo '<link rel="stylesheet" href="' . esc_url(self::src('frame.css')) . '">';
                 }, 999);
             }
+        }
+    }
+
+    /** The earlier version this request asks for ('' = none). Only for looking at, without the editing marks. */
+    private static function version(): string
+    {
+        return ! empty($_GET['view']) && is_string($_GET['bpv'] ?? null) ? (string) preg_replace('/[^A-Za-z0-9]/', '', $_GET['bpv']) : '';
+    }
+
+    /** Show a page with other stored values in this one request: nothing is written. */
+    private static function show(int $id, ?array $metas): void
+    {
+        if ($metas === null) {
+            wp_die('This earlier version is no longer kept.', '', ['response' => 404]);
+        }
+        add_filter('get_post_metadata', static function ($v, $post, $key, $single) use ($id, $metas) {
+            if ((int) $post !== $id || ! is_string($key) || ! array_key_exists($key, $metas)) {
+                return $v;
+            }
+            return $metas[$key] !== null ? [$metas[$key]] : ($single ? false : []); // false: there is none
+        }, 5, 4);
+        $post = array_intersect_key(['post_title' => $metas['@post_title'] ?? null, 'post_content' => $metas['@post_content'] ?? null], array_filter(['post_title' => isset($metas['@post_title']), 'post_content' => isset($metas['@post_content'])]));
+        add_filter('the_posts', static function ($list) use ($id, $post) {
+            foreach (is_array($list) ? $list : [] as $p) {
+                if ($p instanceof WP_Post && $p->ID === $id) {
+                    foreach ($post as $k => $v) {
+                        $p->$k = $v;
+                    }
+                }
+            }
+            return $list;
+        }, 1);
+        if (isset($post['post_title'])) {
+            add_filter('the_title', static fn($t, $of = 0) => (int) $of === $id ? $post['post_title'] : $t, 1, 2);
         }
     }
 
@@ -131,7 +180,7 @@ final class Beaver_Pages_Editor
                 }
                 return Beaver_Pages_Page::render($html, $id, $saved);
             }
-            $draft = Beaver_Pages_Store::draft($id);
+            $draft = self::version() === '' ? Beaver_Pages_Store::draft($id) : null;
             $out   = Beaver_Pages_Page::render($html, $id, $saved, empty($_GET['view']), $draft['state'] ?? []);
             if (empty($_GET['view']) && Beaver_Pages_Page::$seen) {
                 Beaver_Pages_Store::tidy($id, Beaver_Pages_Page::$seen, Beaver_Pages_Page::$now, (bool) $draft);
@@ -197,8 +246,15 @@ final class Beaver_Pages_Editor
     public static function open(): void
     {
         $id = (int) ($_GET['edit'] ?? 0);
+        if (! empty($_GET['ai'])) {
+            if (! current_user_can('manage_options')) {
+                wp_die('Only an administrator can connect an AI.', '', ['back_link' => true, 'response' => 403]);
+            }
+            self::screen('AI writing', self::base() + ['ai' => Beaver_Pages_Ai::settings(), 'voices' => array_values(array_filter(Beaver_Pages_Voices::all(), static fn($v) => empty($v['own'])))], ['ui.js', 'ai.js']);
+        }
         if (! $id) {
-            self::screen(BEAVER_PAGES_NAME, self::base() + ['starters' => self::starters(), 'list' => self::listed()], ['ui.js', 'pages.js']);
+            $list = self::listed();
+            self::screen(BEAVER_PAGES_NAME, self::base() + ['starters' => self::starters(), 'list' => $list, 'more' => self::more(), 'notice' => Beaver_Pages_Ask::notice(), 'ai' => current_user_can('manage_options') ? admin_url('admin.php?page=beaver-pages&ai=1') : ''], ['ui.js', 'pages.js']);
         }
         if (! Beaver_Pages_Store::can($id)) {
             wp_die('This page cannot be opened in the page editor.', '', ['back_link' => true]);
@@ -214,12 +270,17 @@ final class Beaver_Pages_Editor
         $photos  = self::photos();
         $types   = [];
         $started = [];
+        $saved   = Beaver_Pages_Saved::all();
+        $used    = array_column(array_merge($saved, (array) ($draft['state']['blocks'] ?? []), Beaver_Pages_Page::saved($id)['blocks']), 'type');
         foreach (Beaver_Pages_Blocks::types() as $name => $t) {
+            $few = Beaver_Pages_Blocks::few($name);
+            if ($few && ! in_array($name, $used, true)) {
+                continue;
+            }
             $start     = Beaver_Pages_Blocks::start($name, $photos);
             $started[] = ['data' => $start];
-            $types[]   = ['name' => $name, 'label' => $t['label'], 'group' => $t['group'] ?? 'Basic', 'fields' => Beaver_Pages_Engine::describe($t['sub']), 'start' => (object) $start];
+            $types[]   = ['few' => $few, 'name' => $name, 'label' => $t['label'], 'group' => $t['group'] ?? 'Basic', 'fields' => Beaver_Pages_Engine::describe($t['sub']), 'start' => (object) $start];
         }
-        $saved = Beaver_Pages_Saved::all();
         $kept = array_merge(array_map(static fn($s) => ['data' => (array) $s['data']], $saved), $started, (array) ($draft['state']['blocks'] ?? []));
         $obj  = get_post_type_object(get_post_type($id));
         self::screen('Edit: ' . get_the_title($id), self::base() + [
@@ -235,12 +296,16 @@ final class Beaver_Pages_Editor
             'starters'   => self::starters(),
             'start'      => sanitize_key($_GET['start'] ?? ''),
             'written'    => self::written($id, $draft),
-            'askTo'      => Beaver_Pages_Ask::engine() ? '' : (string) get_option('admin_email'),
+            'askTo'      => ! Beaver_Pages_Ask::engine(),
+            'langs'      => Beaver_Pages_Lang::info(),
+            'ai'         => Beaver_Pages_Ai::info(),
             'content'    => Beaver_Pages_Store::content($id),
             'draft'      => $draft ? ['state' => $draft['state'], 'base' => (string) ($draft['base'] ?? ''), 'rev' => (string) ($draft['rev'] ?? '')] : null,
             'media'      => (object) Beaver_Pages_Store::media([$kept, $draft['state'] ?? []]),
             'posts'      => (object) Beaver_Pages_Store::posts($kept),
-            'links'      => array_map(static fn($p) => [html_entity_decode($p->post_title, ENT_QUOTES, 'UTF-8'), get_permalink($p)], (array) get_pages(['post_status' => 'publish', 'sort_column' => 'post_title'])),
+            'links'      => self::links(),
+            'more'       => self::more(),
+            'me'         => get_current_user_id(),
             'frame'      => self::frame($id),
             'view'       => self::frame($id, true),
             'library'    => self::url($id) . '&library=1',
@@ -251,7 +316,7 @@ final class Beaver_Pages_Editor
             'photos'     => $photos,
             'canPublish' => current_user_can($obj->cap->publish_posts),
             'lockedBy'   => $lock ? (string) (get_userdata($lock)->display_name ?? 'Somebody') : '',
-        ], ['ui.js', 'look.js', 'editor.js']);
+        ], ['ui.js', 'look.js', 'rewrite.js', 'editor.js']);
     }
 
     /** Words written in wp-admin on a page that has no sections yet: the editor puts them in a first section, or they would be lost. */
@@ -278,21 +343,80 @@ final class Beaver_Pages_Editor
         return array_map('intval', get_posts(['post_type' => 'attachment', 'post_mime_type' => ['image/jpeg', 'image/webp'], 'post_status' => 'inherit', 'numberposts' => 4, 'fields' => 'ids']));
     }
 
-    /** Pages for the first screen, the last changed first. */
-    private static function listed(): array
+    /** What this site has pages of: content type => name of the list (Pages, Tours, Articles...). */
+    private static function kinds(): array
+    {
+        $out = ['page' => (string) get_post_type_object('page')->labels->name];
+        foreach (get_post_types(['public' => true], 'objects') as $t) {
+            if (! isset($out[$t->name]) && is_post_type_viewable($t) && ! in_array($t->name, ['attachment', 'elementor_library', 'e-floating-buttons', 'e-landing-page'], true)) {
+                $out[$t->name] = html_entity_decode((string) $t->labels->name, ENT_QUOTES, 'UTF-8');
+            }
+        }
+        return $out;
+    }
+
+    /** How many are shown at once of each kind; the rest is found by its title. */
+    private const SHOWN = 500;
+
+    private static function some(string $title): array
+    {
+        return $title === '' ? ['numberposts' => self::SHOWN] : ['numberposts' => 40, 's' => $title, 'search_columns' => ['post_title']];
+    }
+
+    /** Is there a kind with more pages than are shown? */
+    private static function more(): bool
+    {
+        foreach (array_keys(self::kinds()) as $type) {
+            if (array_sum(array_map('intval', array_intersect_key((array) wp_count_posts($type), ['publish' => 1, 'draft' => 1, 'pending' => 1, 'private' => 1, 'future' => 1]))) > self::SHOWN) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Everything a button can open: [name, address, kind]. $title: only those with these words in their title. */
+    public static function links(string $title = ''): array
     {
         $out = [];
-        foreach (get_posts(['post_type' => 'page', 'post_status' => ['publish', 'draft', 'pending', 'private', 'future'], 'numberposts' => 400, 'orderby' => 'modified', 'order' => 'DESC']) as $p) {
+        foreach (self::kinds() as $type => $label) {
+            foreach (get_posts(['post_type' => $type, 'post_status' => 'publish', 'has_password' => false, 'orderby' => 'title', 'order' => 'ASC', 'update_post_meta_cache' => false, 'update_post_term_cache' => false] + self::some($title)) as $p) {
+                $out[] = [html_entity_decode($p->post_title, ENT_QUOTES, 'UTF-8'), (string) get_permalink($p), $type === 'page' ? '' : $label];
+            }
+        }
+        return $out;
+    }
+
+    /** Numbers of all posts with one post meta, without loading the meta of every post. */
+    private static function with(string $key, string $value = ''): array
+    {
+        global $wpdb;
+        return array_fill_keys(array_map('intval', $wpdb->get_col($value === '' ? $wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", $key) : $wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s", $key, $value))), true);
+    }
+
+    /** Pages, tours, articles... for the first screen, the last changed first. $title: only those with these words in their title. */
+    public static function listed(string $title = ''): array
+    {
+        $out   = [];
+        $kinds = self::kinds();
+        $draft = self::with(Beaver_Pages_Store::DRAFT);
+        $ours  = self::with('_wp_page_template', Beaver_Pages_Page::TEMPLATE);
+        $all   = [];
+        foreach (array_keys($kinds) as $type) {
+            $all = array_merge($all, get_posts(['post_type' => $type, 'post_status' => ['publish', 'draft', 'pending', 'private', 'future'], 'orderby' => 'modified', 'order' => 'DESC', 'update_post_meta_cache' => false, 'update_post_term_cache' => false] + self::some($title)));
+        }
+        usort($all, static fn($a, $b) => strcmp($b->post_modified, $a->post_modified));
+        foreach ($all as $p) {
             if (Beaver_Pages_Store::can($p->ID)) {
                 $out[] = [
+                    'kind'  => $kinds[$p->post_type],
                     'id'    => $p->ID,
                     'title' => html_entity_decode(get_the_title($p), ENT_QUOTES, 'UTF-8') ?: 'Page ' . $p->ID,
                     'path'  => $p->post_status === 'publish' ? (string) wp_parse_url(get_permalink($p), PHP_URL_PATH) : (['private' => 'Private, only for your team', 'future' => 'Planned for later'][$p->post_status] ?? 'Not on the site yet'),
                     'when'  => human_time_diff((int) strtotime(get_gmt_from_date($p->post_modified) . ' UTC')) . ' ago',
                     'live'  => $p->post_status === 'publish',
                     'front' => (int) get_option('page_on_front') === $p->ID,
-                    'ours'  => Beaver_Pages_Store::is_new_kind($p->ID),
-                    'draft' => metadata_exists('post', $p->ID, Beaver_Pages_Store::DRAFT),
+                    'ours'  => $p->post_type === 'page' && isset($ours[$p->ID]),
+                    'draft' => isset($draft[$p->ID]),
                     'url'   => self::url($p->ID),
                 ];
             }
