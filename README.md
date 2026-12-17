@@ -23,7 +23,7 @@ already bundles, and nothing that assumes a persistent object cache.
 | [beaver-debug](beaver-debug/README.md) | 1.1.0 | Records what goes wrong on a site you cannot SSH into, and makes it shareable. |
 | [beaver-filemanager](beaver-filemanager/README.md) | 1.2.0 | A full file manager inside wp-admin, with backups and a restorable trash. |
 | [beaver-image-optimizer](beaver-image-optimizer/README.md) | 1.4.0 | Converts JPEG and PNG to WebP using only what PHP already ships with, and shrinks oversized WebP uploads. |
-| [beaver-pages](beaver-pages/README.md) | 0.4.1 | Light visual page editor for hand-coded sites: click words and photos to change them, move or add sections, make new pages. Drafts, undo, and no extra files for visitors. |
+| [beaver-pages](beaver-pages/README.md) | 0.5.1 | Light visual page editor for hand-coded sites: click words and photos to change them, move or add sections, make new pages. Drafts, undo, and no extra files for visitors. |
 | [beaver-pwa](beaver-pwa/README.md) | 1.0.0 | Makes a site installable as an app: manifest, offline worker, generated icons, install prompt. |
 | [beaver-seo](beaver-seo/README.md) | 1.1.1 | Titles, meta descriptions, Open Graph tags, canonical URLs, an XML sitemap and a redirect manager — generated from what WordPress already knows. |
 | [beaver-shield](beaver-shield/README.md) | 1.1.0 | Strips version and component detail, closes user enumeration, adds security headers, and scans the site to show the result. Every switch is reversible. |
