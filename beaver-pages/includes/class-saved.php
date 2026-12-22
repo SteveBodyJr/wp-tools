@@ -133,6 +133,7 @@ final class Beaver_Pages_Saved
             return new WP_Error('type', 'This site does not have the section "' . sanitize_text_field(is_scalar($p['label'] ?? null) ? (string) $p['label'] : $p['type']) . '".', ['status' => 400]);
         }
         // Somebody else wrote this, also when an administrator pastes it: only what may stand in a normal text.
+        $p['data'] = Beaver_Pages_Embed::store($p['data']); // maps and videos of known sites come along
         array_walk_recursive($p['data'], static function (&$v): void {
             $v = is_string($v) && preg_match('/<[a-z!\/?]/i', $v) ? trim(wp_kses_post((string) preg_replace('~<(script|style|iframe|svg|math|object|template)\b.*?(?:</\1\s*>|\z)~is', '', $v))) : $v;
         });

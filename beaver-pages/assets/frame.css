@@ -4,6 +4,8 @@
 [data-bp-t]:hover, [data-bp-html]:hover { outline: 1px solid rgba(34, 113, 177, .8) !important; outline-offset: 2px; }
 [data-bp-t]:focus, [data-bp-html]:focus { outline: 2px solid #2271b1 !important; outline-offset: 2px; }
 [data-bp-n], [data-bp-p], [data-bp-photo] { cursor: pointer; }
+.bpx-embed iframe { pointer-events: none; } /* a click selects the section, it does not start the video */
+.bpx-embed-no { display: block; padding: 14px 16px; border: 1px dashed #b32d2e; font: 500 14px/1.5 system-ui, sans-serif; color: #b32d2e; background: #fff; }
 .bp-empty { margin: 0; padding: 72px 24px; text-align: center; font: 500 16px/1.5 system-ui, sans-serif; color: #56616d; background: #f5f7f9; border: 1px dashed #98a2ad; cursor: pointer; }
 /* Sections that fade in on scroll are simply there while editing. */
 [data-reveal], [data-aos], [data-animate], .reveal, .wow, .fade-in, .fade-up, .animate-on-scroll, .bp-shown { opacity: 1 !important; transform: none !important; visibility: visible !important; }

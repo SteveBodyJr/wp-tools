@@ -3,7 +3,7 @@ Contributors: digitalbeaver
 Requires at least: 6.2
 Tested up to: 7.0
 Requires PHP: 8.0
-Stable tag: 0.5.1
+Stable tag: 0.5.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,7 +24,14 @@ Deactivating shows every page as the theme makes it. Pages made with the plugin 
 
 Only when an administrator connects an AI service and somebody presses "Rewrite" (or tests a key): the texts to rewrite, the names of the site, the page and the section, and the instructions are sent to the connected service (Anthropic, OpenAI, Google, DeepSeek, Mistral, xAI, Groq, OpenRouter, or the address typed in). Their own terms apply.
 
+A video or map that somebody puts in a text is loaded by the visitor's browser from YouTube (youtube-nocookie.com), Vimeo, Google Maps or OpenStreetMap.
+
 == Changelog ==
+
+= 0.5.2 =
+* Videos and maps work in texts: paste the address of a YouTube or Vimeo video or a Google map on a line of its own, or the embed code. Before, they were saved but not shown.
+* The editor says so when an embed of another site is not shown to visitors.
+* Security: the confirmation email of the enquiry form goes to one address at most twice a day, so the form cannot be used to fill a stranger's mailbox. Every enquiry is still kept and sent to the owner.
 
 = 0.5.1 =
 * Security: a person without the right to use code could change a line inside a script that an administrator had put in a page. Closed.

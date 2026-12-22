@@ -687,7 +687,9 @@
    * Fields
    * ---------------------------------------------------------------- */
   let ids = 0;
-  const typed = (path, v) => { if (set(path, v) && (!v || !F() || !F().text(path, strip(v)))) reloadSoon(); };
+  /* A pasted video or map (class-embed.php) is made by the server: the page is loaded again to show it. */
+  const embeds = (v) => /youtu\.?be|vimeo\.com|google\.[a-z.]+\/maps|maps\.google\.|openstreetmap\.org|(<|&lt;)iframe|\[embed/i.test(v || '');
+  const typed = (path, v) => { if (set(path, v) && (!v || !F() || !F().text(path, strip(v)) || embeds(v))) reloadSoon(embeds(v) ? 1200 : 0); };
   /* "Rewrite" (rewrite.js): on every text box, on the whole section, and on the page itself. */
   const AI = M.ai && (M.ai.on || M.ai.settings);
   const writable = (f, path) => {
@@ -1067,6 +1069,7 @@
       if (/^\*\*[^*]*\*\*$/.test(was)) v = '**' + v + '**';
       if (!set(path, v)) return;
       if (F()) F().text(path, strip(v), el);
+      if (el && el.hasAttribute('data-bp-html') && embeds(v)) reloadSoon(1200);
       const inp = [...right.querySelectorAll('[data-path]')].find((x) => x.dataset.path === path);
       if (inp) { if (inp.classList.contains('bp-rich')) inp.innerHTML = clean(v); else { inp.value = v; if (inp.nodeName === 'TEXTAREA') grow(inp); } }
     },

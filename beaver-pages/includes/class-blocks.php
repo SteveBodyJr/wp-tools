@@ -113,7 +113,7 @@ final class Beaver_Pages_Blocks
             'text_photo' => ['label' => 'Text and photo', 'group' => 'Basic', 'sub' => $bg + ['side' => $side(['left' => 'Left', 'right' => 'Right', 'none' => 'No photo'], 'left', 'Photo side')] + $head + [
                 'text' => ['type' => 'wysiwyg', 'label' => 'Text'], 'image' => $photo('Photo'), 'btn1' => $link('Button'), 'btn2' => $link('Second button (optional)'),
             ], 'start' => ['title' => 'Write your heading here', 'text' => '<p>' . $w . '</p>', 'image' => '@photo0', 'btn1' => $ask]],
-            'free' => ['label' => 'Text or embed', 'group' => 'Basic', 'sub' => $bg + $head + ['text' => ['type' => 'wysiwyg', 'label' => 'Text', 'help' => 'Shortcodes work here, for example a real reviews widget.']], 'start' => ['title' => 'Write your heading here', 'text' => '<p>' . $w . '</p>']],
+            'free' => ['label' => 'Text or embed', 'group' => 'Basic', 'sub' => $bg + $head + ['text' => ['type' => 'wysiwyg', 'label' => 'Text', 'help' => 'A video or a map: paste its address (YouTube, Vimeo, Google Maps) on a line of its own, or the embed code. Shortcodes work too, for example a real reviews widget.']], 'start' => ['title' => 'Write your heading here', 'text' => '<p>' . $w . '</p>']],
             'photos' => ['label' => 'Photo row', 'group' => 'Basic', 'sub' => $bg + $head + ['items' => $list('Photos', 'Add photo', 8, ['image' => $photo('Photo'), 'caption' => $text('Caption (optional)')])],
                 'start' => ['items' => [['image' => '@photo0', 'caption' => ''], ['image' => '@photo1', 'caption' => ''], ['image' => '@photo2', 'caption' => '']]]],
             'cards' => ['label' => 'Photo links', 'group' => 'Basic', 'sub' => $bg + $head + ['items' => $list('Cards', 'Add card', 8, ['image' => $photo('Photo'), 'title' => $text('Title'), 'text' => $text('Small line (optional)'), 'link' => $link('Opens')])],
@@ -256,7 +256,7 @@ final class Beaver_Pages_Blocks
             $seen[$uid] = true;
             $data = [];
             foreach ($type['sub'] as $f => $def) {
-                $data[$f] = Beaver_Pages_Engine::clean_value($def, $b['data'][$f] ?? null);
+                $data[$f] = Beaver_Pages_Engine::clean_value($def, Beaver_Pages_Embed::store($b['data'][$f] ?? null));
             }
             $out[] = ['uid' => $uid, 'type' => (string) $b['type'], 'data' => $data];
         }
@@ -283,10 +283,12 @@ final class Beaver_Pages_Blocks
         if ($v === '') {
             return '';
         }
+        [$v, $held] = Beaver_Pages_Embed::hold($v, self::$plain, self::$edit);
         $short = (bool) preg_match('/\[[a-z]/i', $v);
         $out   = wp_kses_post(wpautop($v));
         $out   = $short && ! self::$plain ? do_shortcode($out) : $out;
-        return '<div class="bpx-prose"' . (self::$edit ? ($short ? ' data-bp-p' : ' data-bp-html') . '="' . esc_attr('b:' . self::$uid . '.' . $at . $k) . '"' : '') . '>' . $out . '</div>';
+        $out   = Beaver_Pages_Embed::put($out, $held);
+        return '<div class="bpx-prose"' . (self::$edit ? ($short || $held ? ' data-bp-p' : ' data-bp-html') . '="' . esc_attr('b:' . self::$uid . '.' . $at . $k) . '"' : '') . '>' . $out . '</div>';
     }
 
     private static function btn(array $a, string $k, string $class = 'bpx-btn', string $at = ''): string

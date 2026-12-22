@@ -3,7 +3,7 @@
  * Plugin Name: Beaver Pages
  * Plugin URI: https://github.com/SteveBodyJr/wp-tools/tree/main/beaver-pages
  * Description: A light visual page editor for hand-coded sites. Click the words or photos of any page to change them, move or hide its sections, add new ones in the site's own look, make new pages. Pages without changes cost visitors nothing.
- * Version: 0.5.1
+ * Version: 0.5.2
  * Requires at least: 6.2
  * Requires PHP: 8.0
  * Author: Digital Beaver
@@ -18,6 +18,7 @@
  *   includes/class-engine.php  the child themes' own page fields, when a site has them
  *   includes/class-blocks.php  the sections that can be added; class-look.php: the site's fonts and colours for them;
  *                              class-css.php: their styles, only what a page uses
+ *   includes/class-embed.php   videos and maps in a text
  *   includes/class-ask.php     the enquiry form; class-saved.php: sections to use again and to carry to another site;
  *                              class-head.php: title, description and share photo; class-lang.php: words without a translation
  *   includes/class-cache.php   pages that show a card of a post follow when that post changes

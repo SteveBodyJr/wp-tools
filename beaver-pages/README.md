@@ -1,4 +1,4 @@
-# Beaver Pages 0.5.1
+# Beaver Pages 0.5.2
 
 A light visual page editor for hand-coded WordPress sites. It works on the finished page, so a theme needs no changes.
 
@@ -69,6 +69,11 @@ Keep these when changing the plugin:
 - Limits are counted before the work is done, inside `Store::alone()`, after `Store::fresh()`.
 - The key of an own AI service is forgotten when the address points to another server.
 - A widget that crashes takes only its own section away; its scripts and styles are printed at the end of the page.
+
+## New in 0.5.2
+
+- **Videos and maps** (`class-embed.php`): an address alone on its line, pasted embed code or `[embed]`, from YouTube, Vimeo, Google Maps and OpenStreetMap. Another service: filter `beaver_pages_embed`. The pasted code is never printed: a new iframe is written with the checked address. Short links (`maps.app.goo.gl`) stay text.
+- **Confirmation emails**: at most 2 a day to one address (filter `beaver_pages_thanks_a_day`). The other forms of att-core have no such limit.
 
 ## New in 0.5.1
 

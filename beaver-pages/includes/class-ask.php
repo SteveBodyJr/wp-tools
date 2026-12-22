@@ -18,6 +18,8 @@ final class Beaver_Pages_Ask
     private const MINE  = 20;
     private const MAILS = 60;
     private const ALL   = 600;
+    /** "We have your message" emails to one address in a day: anybody can type the address of somebody else. */
+    private const THANKS = 2;
     /** Messages whose email did not go out: [[number, type, time], ...], shown in wp-admin until somebody opens the list. */
     private const UNSENT = 'beaver_pages_unsent';
     /** Servers of Cloudflare (cloudflare.com/ips, read 17 Dec 2026): behind them every visitor has the address of one of these. */
@@ -264,7 +266,7 @@ final class Beaver_Pages_Ask
             if ($id && ! $sent) {
                 self::unsent((int) $id);
             }
-            if ($id && function_exists('att_core_send_visitor_confirmation')) {
+            if ($id && function_exists('att_core_send_visitor_confirmation') && self::may_thank($a['email'])) {
                 att_core_send_visitor_confirmation((int) $id, $one);
             }
             return $id || $sent;
@@ -291,6 +293,27 @@ final class Beaver_Pages_Ask
             self::unsent($id);
         }
         return $id || $sent;
+    }
+
+    /** Whether this address may get one more confirmation today. The enquiry itself is kept and sent to the owner anyway. */
+    private static function may_thank(string $email): bool
+    {
+        [$name, $host] = explode('@', strtolower($email), 2) + ['', ''];
+        $name = (string) strtok($name, '+'); // a+1@, a+2@... is one mailbox
+        if ($host === 'gmail.com' || $host === 'googlemail.com') {
+            $name = str_replace('.', '', $name);
+            $host = 'gmail.com';
+        }
+        $key = 'bp_asks_to_' . md5($name . '@' . $host . wp_salt('nonce'));
+        return true === Beaver_Pages_Store::alone('thanks', static function () use ($key): bool {
+            $d = get_transient($key);
+            $d = is_array($d) && $d[0] > time() - DAY_IN_SECONDS ? $d : [time(), 0];
+            if ($d[1] >= max(0, (int) apply_filters('beaver_pages_thanks_a_day', self::THANKS))) {
+                return false;
+            }
+            $d[1]++;
+            return set_transient($key, $d, DAY_IN_SECONDS);
+        });
     }
 
     /** An email that did not go out: after ten minutes, one hour and six hours it is tried again. */
